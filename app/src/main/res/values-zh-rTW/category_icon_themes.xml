@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="category_icon_theme_role">角色</string>
+    <string name="category_icon_theme_action">活力</string>
+    <string name="category_icon_theme_food">美食</string>
+    <string name="category_icon_theme_cat">貓咪</string>
+    <string name="category_icon_theme_wellness">健康食物</string>
+    <string name="category_icon_theme_cute_animal">萌寵</string>
+    <string name="category_icon_theme_animal_sticker">動物貼圖</string>
+</resources>

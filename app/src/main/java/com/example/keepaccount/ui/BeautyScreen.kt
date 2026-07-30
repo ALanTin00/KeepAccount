@@ -103,6 +103,7 @@ internal fun BeautyPage(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -116,7 +117,7 @@ private fun CategoryIconThemeSwitcher(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(stringResource(R.string.beauty_category_icons), fontWeight = FontWeight.SemiBold)
-        CategoryIconTheme.values().forEach { theme ->
+        CategoryIconTheme.entries.forEach { theme ->
             CategoryIconThemeButton(
                 theme = theme,
                 selected = selectedTheme == theme,
@@ -154,7 +155,7 @@ private fun CategoryIconThemeButton(
             )
             Spacer(modifier = Modifier.width(12.dp))
             Text(
-                text = stringResource(R.string.common_switch),
+                text = stringResource(theme.labelResId),
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
                 textAlign = TextAlign.Start,

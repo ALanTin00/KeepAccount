@@ -1,32 +1,208 @@
 package com.example.keepaccount.ui
 
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.runtime.compositionLocalOf
 import com.example.keepaccount.R
 import com.example.keepaccount.data.DefaultCategories
 
 enum class CategoryIconTheme(
     val preferenceValue: String,
+    @StringRes val labelResId: Int,
     @DrawableRes val previewIconResId: Int,
+    private val iconResIds: IntArray,
 ) {
     ROLE(
         preferenceValue = "role",
+        labelResId = R.string.category_icon_theme_role,
         previewIconResId = R.drawable.category_role_dining,
+        iconResIds = intArrayOf(
+            R.drawable.category_role_dining,
+            R.drawable.category_role_traffic,
+            R.drawable.category_role_shopping,
+            R.drawable.category_role_utilities,
+            R.drawable.category_role_medical,
+            R.drawable.category_role_clothing,
+            R.drawable.category_role_entertainment,
+            R.drawable.category_role_service,
+            R.drawable.category_role_education,
+            R.drawable.category_role_sports,
+            R.drawable.category_role_travel,
+            R.drawable.category_role_pets,
+            R.drawable.category_role_insurance,
+            R.drawable.category_role_charity,
+            R.drawable.category_role_salary,
+            R.drawable.category_role_bonus,
+            R.drawable.category_role_refund,
+            R.drawable.category_role_investment,
+            R.drawable.category_role_other,
+        ),
     ),
     ACTION(
         preferenceValue = "action",
+        labelResId = R.string.category_icon_theme_action,
         previewIconResId = R.drawable.category_action_dining,
+        iconResIds = intArrayOf(
+            R.drawable.category_action_dining,
+            R.drawable.category_action_traffic,
+            R.drawable.category_action_shopping,
+            R.drawable.category_action_utilities,
+            R.drawable.category_action_medical,
+            R.drawable.category_action_clothing,
+            R.drawable.category_action_entertainment,
+            R.drawable.category_action_service,
+            R.drawable.category_action_education,
+            R.drawable.category_action_sports,
+            R.drawable.category_action_travel,
+            R.drawable.category_action_pets,
+            R.drawable.category_action_insurance,
+            R.drawable.category_action_charity,
+            R.drawable.category_action_salary,
+            R.drawable.category_action_bonus,
+            R.drawable.category_action_refund,
+            R.drawable.category_action_investment,
+            R.drawable.category_action_other,
+        ),
     ),
     FOOD(
         preferenceValue = "food",
+        labelResId = R.string.category_icon_theme_food,
         previewIconResId = R.drawable.category_food_dining,
+        iconResIds = intArrayOf(
+            R.drawable.category_food_dining,
+            R.drawable.category_food_traffic,
+            R.drawable.category_food_shopping,
+            R.drawable.category_food_utilities,
+            R.drawable.category_food_medical,
+            R.drawable.category_food_clothing,
+            R.drawable.category_food_entertainment,
+            R.drawable.category_food_service,
+            R.drawable.category_food_education,
+            R.drawable.category_food_sports,
+            R.drawable.category_food_travel,
+            R.drawable.category_food_pets,
+            R.drawable.category_food_insurance,
+            R.drawable.category_food_charity,
+            R.drawable.category_food_salary,
+            R.drawable.category_food_bonus,
+            R.drawable.category_food_refund,
+            R.drawable.category_food_investment,
+            R.drawable.category_food_other,
+        ),
+    ),
+    CAT(
+        preferenceValue = "cat",
+        labelResId = R.string.category_icon_theme_cat,
+        previewIconResId = R.drawable.category_cat_dining,
+        iconResIds = intArrayOf(
+            R.drawable.category_cat_dining,
+            R.drawable.category_cat_traffic,
+            R.drawable.category_cat_shopping,
+            R.drawable.category_cat_utilities,
+            R.drawable.category_cat_medical,
+            R.drawable.category_cat_clothing,
+            R.drawable.category_cat_entertainment,
+            R.drawable.category_cat_service,
+            R.drawable.category_cat_education,
+            R.drawable.category_cat_sports,
+            R.drawable.category_cat_travel,
+            R.drawable.category_cat_pets,
+            R.drawable.category_cat_insurance,
+            R.drawable.category_cat_charity,
+            R.drawable.category_cat_salary,
+            R.drawable.category_cat_bonus,
+            R.drawable.category_cat_refund,
+            R.drawable.category_cat_investment,
+            R.drawable.category_cat_other,
+        ),
+    ),
+    WELLNESS(
+        preferenceValue = "wellness",
+        labelResId = R.string.category_icon_theme_wellness,
+        previewIconResId = R.drawable.category_wellness_dining,
+        iconResIds = intArrayOf(
+            R.drawable.category_wellness_dining,
+            R.drawable.category_wellness_traffic,
+            R.drawable.category_wellness_shopping,
+            R.drawable.category_wellness_utilities,
+            R.drawable.category_wellness_medical,
+            R.drawable.category_wellness_clothing,
+            R.drawable.category_wellness_entertainment,
+            R.drawable.category_wellness_service,
+            R.drawable.category_wellness_education,
+            R.drawable.category_wellness_sports,
+            R.drawable.category_wellness_travel,
+            R.drawable.category_wellness_pets,
+            R.drawable.category_wellness_insurance,
+            R.drawable.category_wellness_charity,
+            R.drawable.category_wellness_salary,
+            R.drawable.category_wellness_bonus,
+            R.drawable.category_wellness_refund,
+            R.drawable.category_wellness_investment,
+            R.drawable.category_wellness_other,
+        ),
+    ),
+    CUTE_ANIMAL(
+        preferenceValue = "cute_animal",
+        labelResId = R.string.category_icon_theme_cute_animal,
+        previewIconResId = R.drawable.category_cute_animal_dining,
+        iconResIds = intArrayOf(
+            R.drawable.category_cute_animal_dining,
+            R.drawable.category_cute_animal_traffic,
+            R.drawable.category_cute_animal_shopping,
+            R.drawable.category_cute_animal_utilities,
+            R.drawable.category_cute_animal_medical,
+            R.drawable.category_cute_animal_clothing,
+            R.drawable.category_cute_animal_entertainment,
+            R.drawable.category_cute_animal_service,
+            R.drawable.category_cute_animal_education,
+            R.drawable.category_cute_animal_sports,
+            R.drawable.category_cute_animal_travel,
+            R.drawable.category_cute_animal_pets,
+            R.drawable.category_cute_animal_insurance,
+            R.drawable.category_cute_animal_charity,
+            R.drawable.category_cute_animal_salary,
+            R.drawable.category_cute_animal_bonus,
+            R.drawable.category_cute_animal_refund,
+            R.drawable.category_cute_animal_investment,
+            R.drawable.category_cute_animal_other,
+        ),
+    ),
+    ANIMAL_STICKER(
+        preferenceValue = "animal_sticker",
+        labelResId = R.string.category_icon_theme_animal_sticker,
+        previewIconResId = R.drawable.category_animal_sticker_dining,
+        iconResIds = intArrayOf(
+            R.drawable.category_animal_sticker_dining,
+            R.drawable.category_animal_sticker_traffic,
+            R.drawable.category_animal_sticker_shopping,
+            R.drawable.category_animal_sticker_utilities,
+            R.drawable.category_animal_sticker_medical,
+            R.drawable.category_animal_sticker_clothing,
+            R.drawable.category_animal_sticker_entertainment,
+            R.drawable.category_animal_sticker_service,
+            R.drawable.category_animal_sticker_education,
+            R.drawable.category_animal_sticker_sports,
+            R.drawable.category_animal_sticker_travel,
+            R.drawable.category_animal_sticker_pets,
+            R.drawable.category_animal_sticker_insurance,
+            R.drawable.category_animal_sticker_charity,
+            R.drawable.category_animal_sticker_salary,
+            R.drawable.category_animal_sticker_bonus,
+            R.drawable.category_animal_sticker_refund,
+            R.drawable.category_animal_sticker_investment,
+            R.drawable.category_animal_sticker_other,
+        ),
     );
+
+    @DrawableRes
+    fun iconResId(category: Int?): Int? = categoryIconIndex(category)?.let(iconResIds::get)
 
     companion object {
         val default: CategoryIconTheme = ROLE
 
         fun fromPreference(value: String?): CategoryIconTheme =
-            values().firstOrNull { it.preferenceValue == value } ?: default
+            entries.firstOrNull { it.preferenceValue == value } ?: default
     }
 }
 
@@ -36,76 +212,11 @@ internal val LocalCategoryIconTheme = compositionLocalOf { CategoryIconTheme.def
 internal fun categoryIconResId(
     category: Int?,
     theme: CategoryIconTheme,
-): Int? = when (theme) {
-    CategoryIconTheme.ROLE -> when (category) {
-        DefaultCategories.UNKNOWN_ID -> R.drawable.category_role_dining
-        1 -> R.drawable.category_role_dining
-        2 -> R.drawable.category_role_traffic
-        3 -> R.drawable.category_role_shopping
-        4 -> R.drawable.category_role_utilities
-        5 -> R.drawable.category_role_medical
-        6 -> R.drawable.category_role_clothing
-        7 -> R.drawable.category_role_entertainment
-        8 -> R.drawable.category_role_service
-        9 -> R.drawable.category_role_education
-        10 -> R.drawable.category_role_sports
-        11 -> R.drawable.category_role_travel
-        12 -> R.drawable.category_role_pets
-        13 -> R.drawable.category_role_insurance
-        14 -> R.drawable.category_role_charity
-        101 -> R.drawable.category_role_salary
-        102 -> R.drawable.category_role_bonus
-        103 -> R.drawable.category_role_refund
-        104 -> R.drawable.category_role_investment
-        105 -> R.drawable.category_role_other
-        else -> null
-    }
+): Int? = theme.iconResId(category)
 
-    CategoryIconTheme.ACTION -> when (category) {
-        DefaultCategories.UNKNOWN_ID -> R.drawable.category_action_dining
-        1 -> R.drawable.category_action_dining
-        2 -> R.drawable.category_action_traffic
-        3 -> R.drawable.category_action_shopping
-        4 -> R.drawable.category_action_utilities
-        5 -> R.drawable.category_action_medical
-        6 -> R.drawable.category_action_clothing
-        7 -> R.drawable.category_action_entertainment
-        8 -> R.drawable.category_action_service
-        9 -> R.drawable.category_action_education
-        10 -> R.drawable.category_action_sports
-        11 -> R.drawable.category_action_travel
-        12 -> R.drawable.category_action_pets
-        13 -> R.drawable.category_action_insurance
-        14 -> R.drawable.category_action_charity
-        101 -> R.drawable.category_action_salary
-        102 -> R.drawable.category_action_bonus
-        103 -> R.drawable.category_action_refund
-        104 -> R.drawable.category_action_investment
-        105 -> R.drawable.category_action_other
-        else -> null
-    }
-
-    CategoryIconTheme.FOOD -> when (category) {
-        DefaultCategories.UNKNOWN_ID -> R.drawable.category_food_dining
-        1 -> R.drawable.category_food_dining
-        2 -> R.drawable.category_food_traffic
-        3 -> R.drawable.category_food_shopping
-        4 -> R.drawable.category_food_utilities
-        5 -> R.drawable.category_food_medical
-        6 -> R.drawable.category_food_clothing
-        7 -> R.drawable.category_food_entertainment
-        8 -> R.drawable.category_food_service
-        9 -> R.drawable.category_food_education
-        10 -> R.drawable.category_food_sports
-        11 -> R.drawable.category_food_travel
-        12 -> R.drawable.category_food_pets
-        13 -> R.drawable.category_food_insurance
-        14 -> R.drawable.category_food_charity
-        101 -> R.drawable.category_food_salary
-        102 -> R.drawable.category_food_bonus
-        103 -> R.drawable.category_food_refund
-        104 -> R.drawable.category_food_investment
-        105 -> R.drawable.category_food_other
-        else -> null
-    }
+private fun categoryIconIndex(category: Int?): Int? = when {
+    category == DefaultCategories.UNKNOWN_ID || category == 1 -> 0
+    category != null && category in 2..14 -> category - 1
+    category != null && category in 101..105 -> category - 87
+    else -> null
 }

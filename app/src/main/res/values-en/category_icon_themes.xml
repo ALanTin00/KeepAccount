@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="category_icon_theme_role">Roles</string>
+    <string name="category_icon_theme_action">Action</string>
+    <string name="category_icon_theme_food">Food</string>
+    <string name="category_icon_theme_cat">Cats</string>
+    <string name="category_icon_theme_wellness">Wellness</string>
+    <string name="category_icon_theme_cute_animal">Cute Animals</string>
+    <string name="category_icon_theme_animal_sticker">Animal Stickers</string>
+</resources>

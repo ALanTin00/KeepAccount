@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="category_icon_theme_role">캐릭터</string>
+    <string name="category_icon_theme_action">액션</string>
+    <string name="category_icon_theme_food">음식</string>
+    <string name="category_icon_theme_cat">고양이</string>
+    <string name="category_icon_theme_wellness">건강식</string>
+    <string name="category_icon_theme_cute_animal">귀여운 동물</string>
+    <string name="category_icon_theme_animal_sticker">동물 스티커</string>
+</resources>

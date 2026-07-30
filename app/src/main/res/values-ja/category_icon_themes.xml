@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="category_icon_theme_role">キャラクター</string>
+    <string name="category_icon_theme_action">アクション</string>
+    <string name="category_icon_theme_food">フード</string>
+    <string name="category_icon_theme_cat">ネコ</string>
+    <string name="category_icon_theme_wellness">ヘルシーフード</string>
+    <string name="category_icon_theme_cute_animal">かわいい動物</string>
+    <string name="category_icon_theme_animal_sticker">動物ステッカー</string>
+</resources>
