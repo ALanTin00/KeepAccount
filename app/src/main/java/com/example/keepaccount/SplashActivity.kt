@@ -10,6 +10,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.core.view.WindowCompat
+import com.example.keepaccount.ui.randomizeCategoryIconAssignments
 
 class SplashActivity : LocalizedComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -18,6 +19,8 @@ class SplashActivity : LocalizedComponentActivity() {
             finish()
             return
         }
+
+        randomizeCategoryIconAssignments()
 
         prepareFullscreenWindow()
         val splashImage = ImageView(this).apply {

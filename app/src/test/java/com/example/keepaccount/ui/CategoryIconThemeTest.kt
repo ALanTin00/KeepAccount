@@ -19,6 +19,21 @@ class CategoryIconThemeTest {
     }
 
     @Test
+    fun randomizationKeepsOneUniqueIconPerBuiltInCategory() {
+        repeat(10) {
+            randomizeCategoryIconAssignments()
+
+            CategoryIconTheme.entries.forEach { theme ->
+                val resourceIds = DefaultCategories.all.map { category ->
+                    categoryIconResId(category.id, theme)
+                }
+
+                assertEquals(19, resourceIds.toSet().size)
+            }
+        }
+    }
+
+    @Test
     fun preferenceValuesRoundTripAndUnknownValuesUseDefault() {
         CategoryIconTheme.entries.forEach { theme ->
             assertEquals(theme, CategoryIconTheme.fromPreference(theme.preferenceValue))

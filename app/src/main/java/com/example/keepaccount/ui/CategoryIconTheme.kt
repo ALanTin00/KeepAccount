@@ -196,7 +196,9 @@ enum class CategoryIconTheme(
     );
 
     @DrawableRes
-    fun iconResId(category: Int?): Int? = categoryIconIndex(category)?.let(iconResIds::get)
+    fun iconResId(category: Int?): Int? = categoryIconIndex(category)
+        ?.let(CategoryIconAssignments::iconIndexForCategory)
+        ?.let(iconResIds::get)
 
     companion object {
         val default: CategoryIconTheme = ROLE
@@ -213,6 +215,24 @@ internal fun categoryIconResId(
     category: Int?,
     theme: CategoryIconTheme,
 ): Int? = theme.iconResId(category)
+
+internal fun randomizeCategoryIconAssignments() {
+    CategoryIconAssignments.randomize()
+}
+
+private object CategoryIconAssignments {
+    @Volatile
+    private var iconIndices = shuffledIconIndices()
+
+    fun iconIndexForCategory(categoryIndex: Int): Int = iconIndices[categoryIndex]
+
+    fun randomize() {
+        iconIndices = shuffledIconIndices()
+    }
+
+    private fun shuffledIconIndices(): IntArray =
+        (0 until DefaultCategories.all.size).shuffled().toIntArray()
+}
 
 private fun categoryIconIndex(category: Int?): Int? = when {
     category == DefaultCategories.UNKNOWN_ID || category == 1 -> 0
