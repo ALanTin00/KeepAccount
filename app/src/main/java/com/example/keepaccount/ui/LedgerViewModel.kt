@@ -11,11 +11,15 @@ import com.example.keepaccount.R
 import com.example.keepaccount.data.AppDatabase
 import com.example.keepaccount.data.BackupException
 import com.example.keepaccount.data.BillBackupManager
+import com.example.keepaccount.data.BillCategory
 import com.example.keepaccount.data.BillRecordEntity
 import com.example.keepaccount.data.BillRepository
 import com.example.keepaccount.data.BillType
+import com.example.keepaccount.data.CategoryRepository
 import com.example.keepaccount.data.DefaultCategories
+import com.example.keepaccount.data.ReliableBackupService
 import com.example.keepaccount.data.SeedDataFactory
+import com.example.keepaccount.data.TemplateRepository
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
@@ -33,10 +37,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class LedgerViewModel(application: Application) : AndroidViewModel(application) {
-    private val repository = BillRepository(
-        AppDatabase.getInstance(application).billRecordDao(),
-    )
+    private val database = AppDatabase.getInstance(application)
+    private val repository = BillRepository(database.billRecordDao())
+    private val categoryRepository = CategoryRepository(database)
+    private val templateRepository = TemplateRepository(database)
     private val backupManager = BillBackupManager(application)
+    private val reliableBackupService = ReliableBackupService(application, database)
     private val zoneId = ZoneId.systemDefault()
     private val preferences = application.getSharedPreferences("keep_account_settings", Context.MODE_PRIVATE)
     private var observeLedgerAllJob: Job? = null
@@ -60,6 +66,22 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         preferences.registerOnSharedPreferenceChangeListener(preferenceChangeListener)
+        viewModelScope.launch {
+            categoryRepository.ensureBuiltIns()
+            categoryRepository.observeAll().collectLatest { categories ->
+                _uiState.update { state -> state.copy(allCategories = categories) }
+            }
+        }
+        viewModelScope.launch {
+            categoryRepository.observeActive().collectLatest { categories ->
+                _uiState.update { state ->
+                    state.copy(
+                        activeCategories = categories,
+                        addBillState = state.addBillState?.copy(categories = categories),
+                    )
+                }
+            }
+        }
         observeLedgerMonth()
         observeStatisticsMonth()
     }
@@ -165,6 +187,29 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
                 addBillState = AddBillState(
                     date = today,
                     calendarMonth = YearMonth.from(today),
+                    categories = it.activeCategories,
+                ),
+            )
+        }
+    }
+
+    fun openAddBillDraft(draft: BillDraftInput) {
+        _uiState.update { state ->
+            val defaultCategory = state.activeCategories.firstOrNull {
+                it.type == if (draft.type == BillType.INCOME) BillType.INCOME else BillType.EXPENSE
+            }?.id ?: DefaultCategories.expense.first().id
+            state.copy(
+                addBillState = AddBillState(
+                    editingRecordId = draft.editingRecordId,
+                    editingCreatedAt = draft.editingCreatedAt,
+                    type = draft.type,
+                    category = draft.category ?: defaultCategory,
+                    amountInput = draft.amountCents?.let { "%.2f".format(it / 100.0) }.orEmpty(),
+                    date = draft.date,
+                    calendarMonth = YearMonth.from(draft.date),
+                    note = draft.note,
+                    noteDraft = draft.note,
+                    categories = state.activeCategories,
                 ),
             )
         }
@@ -178,9 +223,13 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { state ->
             val current = state.addBillState ?: return@update state
             val defaultCategory = when (type) {
-                BillType.EXPENSE, BillType.EXCLUDED -> DefaultCategories.expense.first().id
-                BillType.INCOME -> DefaultCategories.income.first().id
+                BillType.EXPENSE, BillType.EXCLUDED -> state.activeCategories.firstOrNull { it.type == BillType.EXPENSE }?.id
+                BillType.INCOME -> state.activeCategories.firstOrNull { it.type == BillType.INCOME }?.id
             }
+                ?: when (type) {
+                    BillType.INCOME -> DefaultCategories.income.first().id
+                    BillType.EXPENSE, BillType.EXCLUDED -> DefaultCategories.expense.first().id
+                }
             state.copy(
                 addBillState = current.copy(
                     type = type,
@@ -451,8 +500,15 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
                 )
             }
             val message = runCatching {
-                val result = backupManager.export(repository.getAllRecords())
-                localizedString(R.string.settings_export_database_success, result.recordCount, result.directoryPath, BillBackupManager.BACKUP_FILE_NAME)
+                val result = reliableBackupService.export()
+                localizedString(
+                    R.string.settings_export_database_verified_success,
+                    result.recordCount,
+                    result.categoryCount,
+                    result.templateCount,
+                    result.directoryPath,
+                    BillBackupManager.BACKUP_FILE_NAME,
+                )
             }.getOrElse {
                 localizedString(R.string.settings_export_database_failure, it.localizedMessage ?: localizedString(R.string.common_unknown_error))
             }
@@ -477,11 +533,22 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
                 )
             }
             val message = runCatching {
-                val records = backupManager.readRecords()
-                val result = repository.importRecords(records)
+                val result = reliableBackupService.restore()
                 observeLedgerMonth()
                 observeStatisticsMonth()
-                localizedString(R.string.settings_import_database_success, result.importedCount, result.skippedDuplicateCount)
+                localizedString(
+                    R.string.settings_import_database_verified_success,
+                    result.backupRecordCount,
+                    result.importedCount,
+                    result.skippedDuplicateCount,
+                    localizedString(
+                        if (result.integrityVerified) {
+                            R.string.backup_integrity_verified
+                        } else {
+                            R.string.backup_integrity_legacy_verified
+                        },
+                    ),
+                )
             }.getOrElse {
                 val reason = when (it) {
                     is BackupException -> it.message ?: localizedString(R.string.backup_file_invalid)
@@ -562,6 +629,8 @@ data class LedgerUiState(
     val selectedCategory: Int? = null,
     val isTypeFilterVisible: Boolean = false,
     val ledgerAllRecords: List<BillRecordEntity> = emptyList(),
+    val allCategories: List<BillCategory> = DefaultCategories.all,
+    val activeCategories: List<BillCategory> = DefaultCategories.all,
     val statisticsRecords: List<BillRecordEntity> = emptyList(),
     val statisticsRangeRecords: List<BillRecordEntity> = emptyList(),
     val addBillState: AddBillState? = null,
@@ -580,6 +649,7 @@ data class AddBillState(
     val editingCreatedAt: Long = System.currentTimeMillis(),
     val type: BillType = BillType.EXPENSE,
     val category: Int = DefaultCategories.expense.first().id,
+    val categories: List<BillCategory> = DefaultCategories.all,
     val amountInput: String = "",
     val date: LocalDate = LocalDate.now(),
     val calendarMonth: YearMonth = YearMonth.now(),

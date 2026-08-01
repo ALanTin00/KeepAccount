@@ -33,6 +33,57 @@ interface BillRecordDao {
     @Query("SELECT * FROM bill_records ORDER BY occurredAt DESC, id DESC")
     suspend fun getAllRecords(): List<BillRecordEntity>
 
+    @Query("SELECT COUNT(*) FROM bill_records")
+    suspend fun countAllRecords(): Int
+
+    @Query("SELECT * FROM bill_records ORDER BY id ASC LIMIT :limit OFFSET :offset")
+    suspend fun getAllRecordsPage(limit: Int, offset: Int): List<BillRecordEntity>
+
+    @Query("SELECT COUNT(*) FROM bill_records WHERE category = :categoryId")
+    suspend fun countByCategory(categoryId: Int): Int
+
+    @Query(
+        """
+        SELECT * FROM bill_records
+        WHERE occurredAt >= :startMillis AND occurredAt < :endMillis
+            AND (:category IS NULL OR category = :category)
+        ORDER BY occurredAt DESC, id DESC
+        LIMIT :limit OFFSET :offset
+        """,
+    )
+    suspend fun getRecordsPageForMonth(
+        startMillis: Long,
+        endMillis: Long,
+        category: Int?,
+        limit: Int,
+        offset: Int,
+    ): List<BillRecordEntity>
+
+    @Query(
+        """
+        SELECT bill_records.* FROM bill_records
+        LEFT JOIN bill_categories ON bill_categories.id = bill_records.category
+        WHERE (:keyword = '' OR bill_records.note LIKE '%' || :keyword || '%'
+            OR bill_categories.name LIKE '%' || :keyword || '%')
+            AND (:type IS NULL OR bill_records.type = :type)
+            AND (:category IS NULL OR bill_records.category = :category)
+            AND (:minAmount IS NULL OR bill_records.amountCents >= :minAmount)
+            AND (:maxAmount IS NULL OR bill_records.amountCents <= :maxAmount)
+            AND (:startMillis IS NULL OR bill_records.occurredAt >= :startMillis)
+            AND (:endMillis IS NULL OR bill_records.occurredAt < :endMillis)
+        ORDER BY bill_records.occurredAt DESC, bill_records.id DESC
+        """,
+    )
+    suspend fun search(
+        keyword: String,
+        type: BillType?,
+        category: Int?,
+        minAmount: Long?,
+        maxAmount: Long?,
+        startMillis: Long?,
+        endMillis: Long?,
+    ): List<BillRecordEntity>
+
     @Transaction
     suspend fun insertDeduplicated(records: List<BillRecordEntity>): ImportRecordsResult {
         if (records.isEmpty()) {
@@ -100,5 +151,18 @@ data class ImportRecordsResult(
     val skippedDuplicateCount: Int,
 )
 
-private fun BillRecordEntity.contentKey(): String =
-    listOf(type.name, category, amountCents, occurredAt, note, createdAt).joinToString(separator = "|")
+internal data class BillRecordContentKey(
+    val type: BillType,
+    val category: Int,
+    val amountCents: Long,
+    val occurredAt: Long,
+    val note: String,
+)
+
+internal fun BillRecordEntity.contentKey(): BillRecordContentKey = BillRecordContentKey(
+    type = type,
+    category = category,
+    amountCents = amountCents,
+    occurredAt = occurredAt,
+    note = note,
+)

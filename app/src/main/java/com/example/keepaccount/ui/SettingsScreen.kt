@@ -1,6 +1,5 @@
 package com.example.keepaccount.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,22 +16,29 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.DocumentScanner
+import androidx.compose.material.icons.rounded.ImportExport
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.keepaccount.R
 
 @Composable
@@ -40,11 +46,17 @@ internal fun SettingsPage(
     onOpenBeautyPage: () -> Unit,
     onOpenLanguagePage: () -> Unit,
     onOpenChangePhonePage: () -> Unit,
+    onOpenCategoryManagement: () -> Unit,
+    onOpenTemplates: () -> Unit,
+    onOpenCalendar: () -> Unit,
+    onOpenDataTransfer: () -> Unit,
+    onOpenOfflineOcr: () -> Unit,
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(PageBg)
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -83,6 +95,44 @@ internal fun SettingsPage(
                 onClick = onOpenChangePhonePage,
             )
         }
+        Spacer(modifier = Modifier.height(18.dp))
+        SettingsSection(title = stringResource(R.string.settings_tools_section)) {
+            SettingsListItem(
+                icon = SettingsIconType.Category,
+                title = stringResource(R.string.settings_categories_title),
+                subtitle = stringResource(R.string.settings_categories_subtitle),
+                onClick = onOpenCategoryManagement,
+            )
+            SettingsDivider()
+            SettingsListItem(
+                icon = SettingsIconType.Template,
+                title = stringResource(R.string.settings_templates_title),
+                subtitle = stringResource(R.string.settings_templates_subtitle),
+                onClick = onOpenTemplates,
+            )
+            SettingsDivider()
+            SettingsListItem(
+                icon = SettingsIconType.Calendar,
+                title = stringResource(R.string.settings_calendar_title),
+                subtitle = stringResource(R.string.settings_calendar_subtitle),
+                onClick = onOpenCalendar,
+            )
+            SettingsDivider()
+            SettingsListItem(
+                icon = SettingsIconType.DataTransfer,
+                title = stringResource(R.string.settings_transfer_title),
+                subtitle = stringResource(R.string.settings_transfer_subtitle),
+                onClick = onOpenDataTransfer,
+            )
+            SettingsDivider()
+            SettingsListItem(
+                icon = SettingsIconType.Ocr,
+                title = stringResource(R.string.settings_ocr_title),
+                subtitle = stringResource(R.string.settings_ocr_subtitle),
+                onClick = onOpenOfflineOcr,
+            )
+        }
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -171,35 +221,21 @@ private fun SettingsIconBadge(icon: SettingsIconType) {
             .background(SoftGreen),
         contentAlignment = Alignment.Center,
     ) {
-        if (icon == SettingsIconType.Language) {
-            Text(
-                text = "Aa",
-                color = BrandGreen,
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-            )
-        } else {
-            Canvas(modifier = Modifier.size(24.dp)) {
-                when (icon) {
-                    SettingsIconType.Beauty -> {
-                        drawCircle(BrandGreen, radius = size.minDimension * 0.18f, center = Offset(size.width * 0.35f, size.height * 0.36f))
-                        drawCircle(Color(0xFF7DD8A4), radius = size.minDimension * 0.18f, center = Offset(size.width * 0.62f, size.height * 0.38f))
-                        drawCircle(Color(0xFF58C7D6), radius = size.minDimension * 0.18f, center = Offset(size.width * 0.47f, size.height * 0.66f))
-                    }
-                    SettingsIconType.Transfer -> {
-                        drawRoundRect(BrandGreen, topLeft = Offset(size.width * 0.28f, size.height * 0.12f), size = Size(size.width * 0.44f, size.height * 0.76f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx(), 5.dp.toPx()), style = Stroke(width = 2.2.dp.toPx()))
-                        drawLine(BrandGreen, Offset(size.width * 0.42f, size.height * 0.76f), Offset(size.width * 0.58f, size.height * 0.76f), strokeWidth = 2.2.dp.toPx(), cap = StrokeCap.Round)
-                        drawLine(Color(0xFF58C7D6), Offset(size.width * 0.06f, size.height * 0.42f), Offset(size.width * 0.22f, size.height * 0.42f), strokeWidth = 2.2.dp.toPx(), cap = StrokeCap.Round)
-                        drawLine(Color(0xFF58C7D6), Offset(size.width * 0.16f, size.height * 0.34f), Offset(size.width * 0.22f, size.height * 0.42f), strokeWidth = 2.2.dp.toPx(), cap = StrokeCap.Round)
-                        drawLine(Color(0xFF58C7D6), Offset(size.width * 0.16f, size.height * 0.50f), Offset(size.width * 0.22f, size.height * 0.42f), strokeWidth = 2.2.dp.toPx(), cap = StrokeCap.Round)
-                        drawLine(Color(0xFF58C7D6), Offset(size.width * 0.78f, size.height * 0.58f), Offset(size.width * 0.94f, size.height * 0.58f), strokeWidth = 2.2.dp.toPx(), cap = StrokeCap.Round)
-                        drawLine(Color(0xFF58C7D6), Offset(size.width * 0.84f, size.height * 0.50f), Offset(size.width * 0.78f, size.height * 0.58f), strokeWidth = 2.2.dp.toPx(), cap = StrokeCap.Round)
-                        drawLine(Color(0xFF58C7D6), Offset(size.width * 0.84f, size.height * 0.66f), Offset(size.width * 0.78f, size.height * 0.58f), strokeWidth = 2.2.dp.toPx(), cap = StrokeCap.Round)
-                    }
-                    SettingsIconType.Language -> Unit
-                }
-            }
-        }
+        Icon(
+            imageVector = when (icon) {
+                SettingsIconType.Beauty -> Icons.Rounded.Palette
+                SettingsIconType.Language -> Icons.Rounded.Translate
+                SettingsIconType.Transfer -> Icons.Rounded.PhoneAndroid
+                SettingsIconType.Category -> Icons.Rounded.Category
+                SettingsIconType.Template -> Icons.Rounded.Bookmark
+                SettingsIconType.Calendar -> Icons.Rounded.CalendarMonth
+                SettingsIconType.DataTransfer -> Icons.Rounded.ImportExport
+                SettingsIconType.Ocr -> Icons.Rounded.DocumentScanner
+            },
+            contentDescription = null,
+            modifier = Modifier.size(24.dp),
+            tint = BrandGreen,
+        )
     }
 }
 
@@ -207,4 +243,9 @@ private enum class SettingsIconType {
     Beauty,
     Language,
     Transfer,
+    Category,
+    Template,
+    Calendar,
+    DataTransfer,
+    Ocr,
 }

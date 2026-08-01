@@ -50,6 +50,7 @@ object AppLocaleManager {
             .putString(KEY_APP_LANGUAGE, normalized)
             .putString(KEY_APP_LANGUAGE_SOURCE, LANGUAGE_SOURCE_MANUAL)
             .apply()
+        LauncherShortcutManager.sync(context)
     }
 
     fun wrap(context: Context): Context {

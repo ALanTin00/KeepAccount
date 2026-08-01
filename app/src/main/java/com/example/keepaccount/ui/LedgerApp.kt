@@ -28,6 +28,12 @@ import com.example.keepaccount.CategoryDetailActivity
 import com.example.keepaccount.ChangePhoneActivity
 import com.example.keepaccount.LanguageActivity
 import com.example.keepaccount.MonthlyRankingActivity
+import com.example.keepaccount.SearchActivity
+import com.example.keepaccount.CategoryManagementActivity
+import com.example.keepaccount.TemplateActivity
+import com.example.keepaccount.TransactionCalendarActivity
+import com.example.keepaccount.DataTransferActivity
+import com.example.keepaccount.OfflineOcrActivity
 import com.example.keepaccount.R
 import com.example.keepaccount.data.BillRecordEntity
 import com.example.keepaccount.data.BillType
@@ -42,7 +48,10 @@ fun LedgerApp(
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
 
-    CompositionLocalProvider(LocalCategoryIconTheme provides state.categoryIconTheme) {
+    CompositionLocalProvider(
+        LocalCategoryIconTheme provides state.categoryIconTheme,
+        LocalBillCategories provides state.allCategories,
+    ) {
         KeepAccountScreen(
             state = state,
             onTabSelected = viewModel::selectTab,
@@ -97,6 +106,12 @@ fun LedgerApp(
             onOpenBeautyPage = { context.startActivity(BeautyActivity.createIntent(context)) },
             onOpenLanguagePage = { context.startActivity(LanguageActivity.createIntent(context)) },
             onOpenChangePhonePage = { context.startActivity(ChangePhoneActivity.createIntent(context)) },
+            onOpenSearch = { context.startActivity(SearchActivity.createIntent(context)) },
+            onOpenCategoryManagement = { context.startActivity(CategoryManagementActivity.createIntent(context)) },
+            onOpenTemplates = { context.startActivity(TemplateActivity.createIntent(context)) },
+            onOpenCalendar = { context.startActivity(TransactionCalendarActivity.createIntent(context)) },
+            onOpenDataTransfer = { context.startActivity(DataTransferActivity.createIntent(context)) },
+            onOpenOfflineOcr = { context.startActivity(OfflineOcrActivity.createIntent(context)) },
             onMoveTaskToBack = onMoveTaskToBack,
         )
     }
@@ -105,14 +120,15 @@ fun LedgerApp(
 @Composable
 fun AddBillActivityContent(
     initialMonth: YearMonth,
+    initialDraft: BillDraftInput? = null,
     onFinish: () -> Unit,
     viewModel: LedgerViewModel = viewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
     SetStatusBarColor(Color.White)
 
-    LaunchedEffect(initialMonth) {
-        viewModel.openAddBillForMonth(initialMonth)
+    LaunchedEffect(initialMonth, initialDraft) {
+        if (initialDraft == null) viewModel.openAddBillForMonth(initialMonth) else viewModel.openAddBillDraft(initialDraft)
     }
 
     BackHandler(onBack = onFinish)
@@ -226,6 +242,12 @@ private fun KeepAccountScreen(
     onOpenBeautyPage: () -> Unit,
     onOpenLanguagePage: () -> Unit,
     onOpenChangePhonePage: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenCategoryManagement: () -> Unit,
+    onOpenTemplates: () -> Unit,
+    onOpenCalendar: () -> Unit,
+    onOpenDataTransfer: () -> Unit,
+    onOpenOfflineOcr: () -> Unit,
     onMoveTaskToBack: () -> Unit,
 ) {
     val detail = state.categoryDetail
@@ -296,6 +318,8 @@ private fun KeepAccountScreen(
                         onShowTypeFilter = onShowTypeFilter,
                         onShowMonthPicker = { onShowMonthPicker(MonthPickerTarget.LEDGER) },
                         onRecordClick = onOpenRecordDetail,
+                        onOpenSearch = onOpenSearch,
+                        onOpenCalendar = onOpenCalendar,
                     )
 
                     AppTab.STATISTICS -> StatisticsPage(
@@ -310,6 +334,11 @@ private fun KeepAccountScreen(
                         onOpenBeautyPage = onOpenBeautyPage,
                         onOpenLanguagePage = onOpenLanguagePage,
                         onOpenChangePhonePage = onOpenChangePhonePage,
+                        onOpenCategoryManagement = onOpenCategoryManagement,
+                        onOpenTemplates = onOpenTemplates,
+                        onOpenCalendar = onOpenCalendar,
+                        onOpenDataTransfer = onOpenDataTransfer,
+                        onOpenOfflineOcr = onOpenOfflineOcr,
                     )
                 }
             }
@@ -319,6 +348,7 @@ private fun KeepAccountScreen(
     if (state.isTypeFilterVisible) {
         TypeFilterSheet(
             selectedCategory = state.selectedCategory,
+            categories = state.activeCategories,
             onDismiss = onDismissTypeFilter,
             onCategorySelected = onCategoryFilterSelected,
         )

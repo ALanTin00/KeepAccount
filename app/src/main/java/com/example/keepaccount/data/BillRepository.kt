@@ -21,6 +21,26 @@ class BillRepository(
     suspend fun getAllRecords(): List<BillRecordEntity> =
         dao.getAllRecords()
 
+    suspend fun getRecordsPageForMonth(
+        startMillis: Long,
+        endMillis: Long,
+        category: Int?,
+        limit: Int,
+        offset: Int,
+    ): List<BillRecordEntity> =
+        dao.getRecordsPageForMonth(startMillis, endMillis, category, limit, offset)
+
+    suspend fun search(filters: BillSearchFilters): List<BillRecordEntity> =
+        dao.search(
+            keyword = filters.keyword.trim(),
+            type = filters.type,
+            category = filters.category,
+            minAmount = filters.minAmountCents,
+            maxAmount = filters.maxAmountCents,
+            startMillis = filters.startMillis,
+            endMillis = filters.endMillis,
+        )
+
     suspend fun addRecord(
         type: BillType,
         category: Int,
@@ -73,3 +93,13 @@ class BillRepository(
     suspend fun countRecordsBetween(startMillis: Long, endMillis: Long): Int =
         dao.countBetween(startMillis, endMillis)
 }
+
+data class BillSearchFilters(
+    val keyword: String = "",
+    val type: BillType? = null,
+    val category: Int? = null,
+    val minAmountCents: Long? = null,
+    val maxAmountCents: Long? = null,
+    val startMillis: Long? = null,
+    val endMillis: Long? = null,
+)

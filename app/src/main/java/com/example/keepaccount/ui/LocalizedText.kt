@@ -6,6 +6,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.example.keepaccount.R
 import com.example.keepaccount.data.BillRecordEntity
+import com.example.keepaccount.data.BillCategory
 import com.example.keepaccount.data.BillType
 import java.time.Instant
 import java.time.LocalDate
@@ -24,6 +25,16 @@ internal fun localizedCategoryName(id: Int): String =
 
 internal fun Context.localizedCategoryName(id: Int): String =
     getString(categoryStringResId(id))
+
+@Composable
+internal fun categoryDisplayName(category: BillCategory): String =
+    if (category.isBuiltIn) localizedCategoryName(category.id) else category.name
+
+@Composable
+internal fun categoryDisplayName(categoryId: Int): String =
+    LocalBillCategories.current.firstOrNull { it.id == categoryId }
+        ?.let { categoryDisplayName(it) }
+        ?: localizedCategoryName(categoryId)
 
 @Composable
 internal fun BillRecordEntity.localizedDateTimeText(): String {

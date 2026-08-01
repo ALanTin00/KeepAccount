@@ -18,12 +18,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.keepaccount.R
+import com.example.keepaccount.data.BillCategory
+import com.example.keepaccount.data.BillType
 import com.example.keepaccount.data.DefaultCategories
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TypeFilterSheet(
     selectedCategory: Int?,
+    categories: List<BillCategory> = DefaultCategories.all,
     onDismiss: () -> Unit,
     onCategorySelected: (Int?) -> Unit,
 ) {
@@ -55,7 +58,7 @@ internal fun TypeFilterSheet(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
             CategoryGrid(
-                categories = DefaultCategories.expense,
+                categories = categories.filter { it.isActive && it.type == BillType.EXPENSE },
                 selected = selectedCategory,
                 onSelected = { onCategorySelected(it) },
             )
@@ -65,7 +68,7 @@ internal fun TypeFilterSheet(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
             CategoryGrid(
-                categories = DefaultCategories.income,
+                categories = categories.filter { it.isActive && it.type == BillType.INCOME },
                 selected = selectedCategory,
                 onSelected = { onCategorySelected(it) },
             )

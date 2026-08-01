@@ -1,8 +1,11 @@
 package com.example.keepaccount.ui
 
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
+import androidx.compose.foundation.gestures.snapping.snapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +39,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -103,7 +107,7 @@ internal fun NoteEditorSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "‹",
+                    text = "\u2039",
                     style = MaterialTheme.typography.headlineLarge,
                     modifier = Modifier.clickable(onClick = onDismiss),
                 )
@@ -385,12 +389,25 @@ internal fun MonthWheelColumn(
     val itemHeight = 38.dp
     val wheelHeight = itemHeight * 5
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex.coerceIn(items.indices))
-    val flingBehavior = rememberSnapFlingBehavior(lazyListState = listState)
+    val snapLayoutInfoProvider = remember(listState) { SnapLayoutInfoProvider(listState) }
+    val decayAnimationSpec = rememberSplineBasedDecay<Float>()
+    val flingBehavior = remember(snapLayoutInfoProvider, decayAnimationSpec) {
+        snapFlingBehavior(
+            snapLayoutInfoProvider = snapLayoutInfoProvider,
+            decayAnimationSpec = decayAnimationSpec,
+            snapAnimationSpec = spring(
+                dampingRatio = 0.9f,
+                stiffness = 300f,
+            ),
+        )
+    }
+    val latestSelectedIndex by rememberUpdatedState(selectedIndex)
+    val latestOnSelectedIndex by rememberUpdatedState(onSelectedIndex)
 
     LaunchedEffect(selectedIndex, items.size) {
         val target = selectedIndex.coerceIn(items.indices)
         if (!listState.isScrollInProgress && centeredWheelIndex(listState) != target) {
-            listState.scrollToItem(target)
+            listState.animateScrollToItem(target)
         }
     }
 
@@ -398,8 +415,8 @@ internal fun MonthWheelColumn(
         snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
             if (!scrolling) {
                 val centeredIndex = centeredWheelIndex(listState).coerceIn(items.indices)
-                if (centeredIndex != selectedIndex) {
-                    onSelectedIndex(centeredIndex)
+                if (centeredIndex != latestSelectedIndex) {
+                    latestOnSelectedIndex(centeredIndex)
                 }
             }
         }
@@ -413,20 +430,10 @@ internal fun MonthWheelColumn(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         items(items.size) { index ->
-            val distance = abs(index - centeredWheelIndex(listState)).coerceAtMost(2)
             MonthWheelItem(
                 text = items[index],
-                alpha = when (distance) {
-                    0 -> 1f
-                    1 -> 0.42f
-                    else -> 0.18f
-                },
-                scale = when (distance) {
-                    0 -> 1.08f
-                    1 -> 0.88f
-                    else -> 0.78f
-                },
-                fontWeight = if (distance == 0) FontWeight.SemiBold else FontWeight.Normal,
+                index = index,
+                listState = listState,
             )
         }
     }
@@ -445,9 +452,8 @@ private fun centeredWheelIndex(state: LazyListState): Int {
 @Composable
 internal fun MonthWheelItem(
     text: String,
-    alpha: Float,
-    scale: Float,
-    fontWeight: FontWeight = FontWeight.Normal,
+    index: Int,
+    listState: LazyListState,
 ) {
     Text(
         text = text,
@@ -455,15 +461,34 @@ internal fun MonthWheelItem(
             .height(38.dp)
             .fillMaxWidth()
             .graphicsLayer {
+                val layoutInfo = listState.layoutInfo
+                val itemInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+                val distance = if (itemInfo == null || itemInfo.size == 0) {
+                    2f
+                } else {
+                    val viewportCenter =
+                        (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2f
+                    abs((itemInfo.offset + itemInfo.size / 2f) - viewportCenter) / itemInfo.size
+                }.coerceIn(0f, 2f)
+                val scale = if (distance <= 1f) {
+                    1.08f - 0.2f * distance
+                } else {
+                    0.88f - 0.1f * (distance - 1f)
+                }
+                val itemAlpha = if (distance <= 1f) {
+                    1f - 0.58f * distance
+                } else {
+                    0.42f - 0.24f * (distance - 1f)
+                }
                 scaleX = scale
                 scaleY = scale
-                this.alpha = alpha
+                alpha = itemAlpha
             }
             .wrapContentHeight(Alignment.CenterVertically),
         color = Color(0xFF5F6368),
         textAlign = TextAlign.Center,
         style = MaterialTheme.typography.bodyMedium.copy(fontSize = 17.sp),
-        fontWeight = fontWeight,
+        fontWeight = FontWeight.Medium,
     )
 }
 
@@ -546,7 +571,7 @@ internal fun CategoryGrid(
                 rowItems.forEach { category ->
                     val isSelected = selected == category.id
                     Text(
-                        text = localizedCategoryName(category.id),
+                        text = if (category.isBuiltIn) localizedCategoryName(category.id) else category.name,
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
@@ -576,7 +601,7 @@ internal fun SheetTitle(title: String, onDismiss: () -> Unit) {
             .height(54.dp),
     ) {
         Text(
-            text = "×",
+            text = "\u00D7",
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .clickable(onClick = onDismiss)
@@ -594,7 +619,7 @@ internal fun SheetTitle(title: String, onDismiss: () -> Unit) {
 @Composable
 internal fun SheetCloseOnly(onDismiss: () -> Unit) {
     Text(
-        text = "×",
+        text = "\u00D7",
         modifier = Modifier
             .clickable(onClick = onDismiss)
             .padding(horizontal = 18.dp, vertical = 8.dp),

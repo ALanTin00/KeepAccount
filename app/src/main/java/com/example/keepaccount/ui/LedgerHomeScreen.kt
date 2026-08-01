@@ -22,6 +22,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -29,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -46,6 +52,8 @@ internal fun LedgerPage(
     onShowTypeFilter: () -> Unit,
     onShowMonthPicker: () -> Unit,
     onRecordClick: (BillRecordEntity) -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenCalendar: () -> Unit,
 ) {
     val allRecords = state.ledgerAllRecords
     val groups = allRecords.groupsByDay()
@@ -68,6 +76,8 @@ internal fun LedgerPage(
             totalIncome = allRecords.incomeTotal(),
             onShowTypeFilter = onShowTypeFilter,
             onShowMonthPicker = onShowMonthPicker,
+            onOpenSearch = onOpenSearch,
+            onOpenCalendar = onOpenCalendar,
         )
 
         if (groups.isEmpty()) {
@@ -107,6 +117,8 @@ internal fun LedgerHeader(
     totalIncome: Long,
     onShowTypeFilter: () -> Unit,
     onShowMonthPicker: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenCalendar: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -135,8 +147,13 @@ internal fun LedgerHeader(
         ) {
             FilterButton(
                 label = categoryLabel,
+                icon = Icons.Filled.ExpandMore,
                 onClick = onShowTypeFilter,
             )
+            Spacer(modifier = Modifier.weight(1f))
+            FilterButton(label = stringResource(R.string.ledger_search), icon = Icons.Filled.Search, onClick = onOpenSearch)
+            Spacer(modifier = Modifier.width(8.dp))
+            FilterButton(label = stringResource(R.string.ledger_calendar), icon = Icons.Filled.CalendarMonth, onClick = onOpenCalendar)
         }
         Row(
             modifier = Modifier
@@ -201,7 +218,7 @@ internal fun MiniProgramCapsule(modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun FilterButton(label: String, onClick: () -> Unit) {
+internal fun FilterButton(label: String, icon: ImageVector, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(4.dp))
@@ -215,8 +232,8 @@ internal fun FilterButton(label: String, onClick: () -> Unit) {
             color = Color.White,
             fontWeight = FontWeight.SemiBold,
         )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text("▦", color = Color.White)
+        Spacer(modifier = Modifier.width(6.dp))
+        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
     }
 }
 
@@ -282,7 +299,7 @@ internal fun BillRecordRow(
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = localizedCategoryName(record.category),
+                text = categoryDisplayName(record.category),
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -321,10 +338,17 @@ internal fun BillRecordRow(
 @Composable
 internal fun CategoryIcon(
     category: Int? = null,
+    iconIndex: Int? = null,
     modifier: Modifier = Modifier,
     contentAlpha: Float = 1f,
 ) {
-    val iconResId = categoryIconResId(category, LocalCategoryIconTheme.current)
+    val categoryDefinition = category?.let { id -> LocalBillCategories.current.firstOrNull { it.id == id } }
+    val builtInCategoryId = category?.takeIf { categoryDefinition?.isBuiltIn != false }
+    val iconResId = categoryIconResId(
+        builtInCategoryId,
+        iconIndex ?: categoryDefinition?.iconIndex,
+        LocalCategoryIconTheme.current,
+    )
     Box(
         modifier = modifier.size(34.dp),
         contentAlignment = Alignment.Center,

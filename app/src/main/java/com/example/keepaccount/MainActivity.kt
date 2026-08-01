@@ -10,6 +10,7 @@ import com.example.keepaccount.ui.theme.KeepAccountTheme
 class MainActivity : LocalizedComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        LauncherShortcutManager.sync(this)
         BillBackupManager(this).ensureBackupDirectoryExists()
         enableEdgeToEdge()
         setContent {

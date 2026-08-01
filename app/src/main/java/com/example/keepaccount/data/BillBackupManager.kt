@@ -8,8 +8,9 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-class BillBackupManager(
+class BillBackupManager internal constructor(
     context: Context,
+    private val externalFilesRootOverride: File? = null,
 ) {
     private val appContext = context.applicationContext
     init {
@@ -34,11 +35,20 @@ class BillBackupManager(
             true
         }.getOrDefault(false)
 
-    fun export(records: List<BillRecordEntity>): BackupExportResult {
+    fun export(records: List<BillRecordEntity>): BackupExportResult =
+        export(records, emptyList(), emptyList())
+
+    fun export(
+        records: List<BillRecordEntity>,
+        categories: List<BillCategoryEntity>,
+        templates: List<BillTemplateEntity>,
+    ): BackupExportResult {
         val backup = BillBackupFile(
             version = CURRENT_BACKUP_VERSION,
             exportedAt = System.currentTimeMillis(),
             records = records.map { it.toBackupRecord() },
+            categories = categories.map { it.toBackupCategory() },
+            templates = templates.map { it.toBackupTemplate() },
         )
         val content = backup.toJson().toString(JSON_INDENT_SPACES)
 
@@ -52,11 +62,11 @@ class BillBackupManager(
     }
 
     fun readRecords(): List<BillRecordEntity> {
-        val content = readFromAppSpecificExternalStorage()
-        return parseRecords(content)
+        return readBackup().records
     }
 
-    private fun parseRecords(content: String): List<BillRecordEntity> {
+    fun readBackup(): BackupRestoreData {
+        val content = readFromAppSpecificExternalStorage()
         val backup = runCatching {
             BillBackupFile.fromJson(JSONObject(content))
         }.getOrElse {
@@ -68,7 +78,11 @@ class BillBackupManager(
             throw BackupException(message)
         }
 
-        return backup.records.map { it.toEntity() }
+        return BackupRestoreData(
+            records = backup.records.map { it.toEntity() },
+            categories = backup.categories.map { it.toEntity() },
+            templates = backup.templates.map { it.toEntity() },
+        )
     }
 
     private fun writeToAppSpecificExternalStorage(content: String) {
@@ -102,7 +116,7 @@ class BillBackupManager(
     }
 
     private fun externalFilesRoot(): File =
-        appContext.getExternalFilesDir(null)
+        externalFilesRootOverride ?: appContext.getExternalFilesDir(null)
             ?: throw BackupException(localizedString(R.string.backup_external_storage_unavailable))
 
     private fun localizedString(resId: Int, vararg args: Any): String =
@@ -111,7 +125,7 @@ class BillBackupManager(
     companion object {
         const val BACKUP_DIRECTORY_NAME = "backup"
         const val BACKUP_FILE_NAME = "keep_account_backup.json"
-        const val CURRENT_BACKUP_VERSION = 1
+        const val CURRENT_BACKUP_VERSION = 2
         private const val JSON_INDENT_SPACES = 2
     }
 }
@@ -121,10 +135,18 @@ data class BackupExportResult(
     val recordCount: Int,
 )
 
+data class BackupRestoreData(
+    val records: List<BillRecordEntity>,
+    val categories: List<BillCategoryEntity>,
+    val templates: List<BillTemplateEntity>,
+)
+
 data class BillBackupFile(
     val version: Int,
     val exportedAt: Long,
     val records: List<BillBackupRecord>,
+    val categories: List<BillBackupCategory> = emptyList(),
+    val templates: List<BillBackupTemplate> = emptyList(),
 ) {
     fun toJson(): JSONObject =
         JSONObject()
@@ -135,6 +157,14 @@ data class BillBackupFile(
                 JSONArray().apply {
                     records.forEach { put(it.toJson()) }
                 },
+            )
+            .put(
+                "categories",
+                JSONArray().apply { categories.forEach { put(it.toJson()) } },
+            )
+            .put(
+                "templates",
+                JSONArray().apply { templates.forEach { put(it.toJson()) } },
             )
 
     companion object {
@@ -154,10 +184,136 @@ data class BillBackupFile(
                 BillBackupRecord.fromJson(item, index)
             }
 
+            val categories = if (version >= 2) {
+                json.requireArray("categories").toObjects { item, index -> BillBackupCategory.fromJson(item, index) }
+            } else {
+                emptyList()
+            }
+            val templates = if (version >= 2) {
+                json.requireArray("templates").toObjects { item, index -> BillBackupTemplate.fromJson(item, index) }
+            } else {
+                emptyList()
+            }
+
             return BillBackupFile(
                 version = version,
                 exportedAt = json.requireLong("exportedAt", minValue = 1),
                 records = records,
+                categories = categories,
+                templates = templates,
+            )
+        }
+    }
+}
+
+data class BillBackupCategory(
+    val id: Int,
+    val name: String,
+    val type: BillType,
+    val iconIndex: Int,
+    val sortOrder: Int,
+    val isActive: Boolean,
+    val isBuiltIn: Boolean,
+    val createdAt: Long,
+    val updatedAt: Long,
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("id", id)
+        .put("name", name)
+        .put("type", type.name)
+        .put("iconIndex", iconIndex)
+        .put("sortOrder", sortOrder)
+        .put("isActive", isActive)
+        .put("isBuiltIn", isBuiltIn)
+        .put("createdAt", createdAt)
+        .put("updatedAt", updatedAt)
+
+    fun toEntity(): BillCategoryEntity = BillCategoryEntity(
+        id = id,
+        name = name,
+        type = type,
+        iconIndex = iconIndex,
+        sortOrder = sortOrder,
+        isActive = isActive,
+        isBuiltIn = isBuiltIn,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+    )
+
+    companion object {
+        fun fromJson(json: JSONObject, index: Int): BillBackupCategory {
+            val row = index + 1
+            val type = runCatching { BillType.valueOf(json.requireString("type")) }
+                .getOrElse { throw BackupException(BackupStrings.recordTypeInvalid(row)) }
+            return BillBackupCategory(
+                id = json.requireInt("id", minValue = 1),
+                name = json.requireString("name"),
+                type = type,
+                iconIndex = json.requireInt("iconIndex", minValue = 0).coerceAtMost(18),
+                sortOrder = json.requireInt("sortOrder", minValue = 0),
+                isActive = json.requireBoolean("isActive"),
+                isBuiltIn = json.requireBoolean("isBuiltIn"),
+                createdAt = json.requireLong("createdAt", minValue = 1),
+                updatedAt = json.requireLong("updatedAt", minValue = 1),
+            )
+        }
+    }
+}
+
+data class BillBackupTemplate(
+    val id: Long,
+    val name: String,
+    val type: BillType,
+    val categoryId: Int,
+    val amountCents: Long?,
+    val note: String,
+    val sortOrder: Int,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val iconIndex: Int = 0,
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("id", id)
+        .put("name", name)
+        .put("type", type.name)
+        .put("categoryId", categoryId)
+        .put("amountCents", amountCents ?: JSONObject.NULL)
+        .put("note", note)
+        .put("sortOrder", sortOrder)
+        .put("createdAt", createdAt)
+        .put("updatedAt", updatedAt)
+        .put("iconIndex", iconIndex)
+
+    fun toEntity(): BillTemplateEntity = BillTemplateEntity(
+        id = id,
+        name = name,
+        type = type,
+        categoryId = categoryId,
+        amountCents = amountCents,
+        note = note,
+        sortOrder = sortOrder,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        iconIndex = iconIndex,
+    )
+
+    companion object {
+        fun fromJson(json: JSONObject, index: Int): BillBackupTemplate {
+            val row = index + 1
+            val type = runCatching { BillType.valueOf(json.requireString("type")) }
+                .getOrElse { throw BackupException(BackupStrings.recordTypeInvalid(row)) }
+            val amount = if (json.isNull("amountCents")) null else json.requireLong("amountCents", minValue = 1)
+            return BillBackupTemplate(
+                id = json.requireLong("id", minValue = 1),
+                name = json.requireString("name"),
+                type = type,
+                categoryId = json.requireInt("categoryId", minValue = 1),
+                amountCents = amount,
+                note = json.requireString("note"),
+                sortOrder = json.requireInt("sortOrder", minValue = 0),
+                createdAt = json.requireLong("createdAt", minValue = 1),
+                updatedAt = json.requireLong("updatedAt", minValue = 1),
+                iconIndex = json.optInt("iconIndex", 0).coerceIn(0, 18),
             )
         }
     }
@@ -261,6 +417,31 @@ fun BillRecordEntity.toBackupRecord(): BillBackupRecord =
         updatedAt = updatedAt,
     )
 
+fun BillCategoryEntity.toBackupCategory(): BillBackupCategory = BillBackupCategory(
+    id = id,
+    name = name,
+    type = type,
+    iconIndex = iconIndex,
+    sortOrder = sortOrder,
+    isActive = isActive,
+    isBuiltIn = isBuiltIn,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+)
+
+fun BillTemplateEntity.toBackupTemplate(): BillBackupTemplate = BillBackupTemplate(
+    id = id,
+    name = name,
+    type = type,
+    categoryId = categoryId,
+    amountCents = amountCents,
+    note = note,
+    sortOrder = sortOrder,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+    iconIndex = iconIndex,
+)
+
 private fun JSONObject.requireString(name: String): String {
     if (!has(name)) {
         throw BackupException(BackupStrings.missingField(name))
@@ -296,3 +477,15 @@ private fun JSONObject.requireArray(name: String): JSONArray {
     }
     return getJSONArray(name)
 }
+
+private fun JSONObject.requireBoolean(name: String): Boolean {
+    if (!has(name)) throw BackupException(BackupStrings.missingField(name))
+    return getBoolean(name)
+}
+
+private fun <T> JSONArray.toObjects(parser: (JSONObject, Int) -> T): List<T> =
+    (0 until length()).map { index ->
+        val item = optJSONObject(index)
+            ?: throw BackupException(BackupStrings.recordFormatInvalid(index + 1))
+        parser(item, index)
+    }

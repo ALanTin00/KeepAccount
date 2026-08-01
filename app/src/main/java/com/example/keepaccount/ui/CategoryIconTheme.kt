@@ -2,7 +2,12 @@ package com.example.keepaccount.ui
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import com.example.keepaccount.R
 import com.example.keepaccount.data.DefaultCategories
 
@@ -200,6 +205,12 @@ enum class CategoryIconTheme(
         ?.let(CategoryIconAssignments::iconIndexForCategory)
         ?.let(iconResIds::get)
 
+    @DrawableRes
+    fun iconResIdForIndex(iconIndex: Int?): Int? = iconIndex
+        ?.takeIf { it in iconResIds.indices }
+        ?.let(CategoryIconAssignments::iconIndexForCategory)
+        ?.let(iconResIds::get)
+
     companion object {
         val default: CategoryIconTheme = ROLE
 
@@ -209,12 +220,32 @@ enum class CategoryIconTheme(
 }
 
 internal val LocalCategoryIconTheme = compositionLocalOf { CategoryIconTheme.default }
+internal val LocalBillCategories = compositionLocalOf { DefaultCategories.all }
+
+@Composable
+internal fun CurrentCategoryIconThemeProvider(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val theme = remember(context) {
+        CategoryIconTheme.fromPreference(
+            context.getSharedPreferences("keep_account_settings", Context.MODE_PRIVATE)
+                .getString("category_icon_theme", null),
+        )
+    }
+    CompositionLocalProvider(LocalCategoryIconTheme provides theme, content = content)
+}
 
 @DrawableRes
 internal fun categoryIconResId(
     category: Int?,
     theme: CategoryIconTheme,
 ): Int? = theme.iconResId(category)
+
+@DrawableRes
+internal fun categoryIconResId(
+    category: Int?,
+    iconIndex: Int?,
+    theme: CategoryIconTheme,
+): Int? = theme.iconResId(category) ?: theme.iconResIdForIndex(iconIndex)
 
 internal fun randomizeCategoryIconAssignments() {
     CategoryIconAssignments.randomize()

@@ -40,13 +40,14 @@
 - **AND** 系统 MUST 不静默修改持久化模型选择
 - **AND** 重试结果 MUST 不在用户确认前写入数据库
 
-### Requirement: OCR 结果复用本地智能解析
-系统 SHALL 将 OCR 文本显示为可编辑内容，并使用 `local-smart-entry` 能力生成账单候选项。
+### Requirement: OCR 结果作为独立文字内容
+系统 SHALL 将 OCR 文字显示为可编辑内容并提供复制操作，且 MUST NOT 将 OCR 结果解析为账单、生成账单 draft、打开新增账单页或写入账单数据库。
 
-#### Scenario: OCR 后生成候选账单
-- **WHEN** OCR 文本包含可识别金额和交易描述
-- **THEN** 系统 SHALL 生成可编辑账单 draft
-- **AND** 用户确认前 MUST 不写入数据库
+#### Scenario: OCR 后复制文字
+- **WHEN** OCR 返回非空文字
+- **THEN** 系统 SHALL 显示完整的可编辑识别文字
+- **AND** 用户 SHALL 可以一键复制当前编辑后的全部文字
+- **AND** 系统 MUST NOT 显示账单候选项或进入账单保存流程
 
 ### Requirement: 图片访问遵循最小权限
 系统 SHALL 使用 Android 系统文件选择器读取用户明确选择的图片，并 SHALL 不申请全盘文件访问权限。

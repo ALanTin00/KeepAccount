@@ -10,13 +10,15 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [BillRecordEntity::class],
-    version = 3,
+    entities = [BillRecordEntity::class, BillCategoryEntity::class, BillTemplateEntity::class],
+    version = 5,
     exportSchema = false,
 )
 @TypeConverters(BillTypeConverters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun billRecordDao(): BillRecordDao
+    abstract fun billCategoryDao(): BillCategoryDao
+    abstract fun billTemplateDao(): BillTemplateDao
 
     companion object {
         @Volatile
@@ -31,6 +33,9 @@ abstract class AppDatabase : RoomDatabase() {
                 )
                     .addMigrations(MIGRATION_1_2)
                     .addMigrations(MIGRATION_2_3)
+                    .addMigrations(MIGRATION_3_4)
+                    .addMigrations(MIGRATION_4_5)
+                    .addCallback(CATEGORY_SEED_CALLBACK)
                     .build()
                     .also { instance = it }
             }
@@ -107,6 +112,85 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         )
         db.execSQL("DROP TABLE bill_records")
         db.execSQL("ALTER TABLE bill_records_new RENAME TO bill_records")
+    }
+}
+
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        createCategoryAndTemplateTables(db)
+        seedDefaultCategoryRows(db)
+    }
+}
+
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE bill_templates ADD COLUMN iconIndex INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+private val CATEGORY_SEED_CALLBACK = object : RoomDatabase.Callback() {
+    override fun onCreate(db: SupportSQLiteDatabase) {
+        super.onCreate(db)
+        seedDefaultCategoryRows(db)
+    }
+}
+
+private fun createCategoryAndTemplateTables(db: SupportSQLiteDatabase) {
+    db.execSQL(
+        """
+        CREATE TABLE IF NOT EXISTS bill_categories (
+            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+            name TEXT NOT NULL,
+            type TEXT NOT NULL,
+            iconIndex INTEGER NOT NULL,
+            sortOrder INTEGER NOT NULL,
+            isActive INTEGER NOT NULL,
+            isBuiltIn INTEGER NOT NULL,
+            createdAt INTEGER NOT NULL,
+            updatedAt INTEGER NOT NULL
+        )
+        """.trimIndent(),
+    )
+    db.execSQL("CREATE INDEX IF NOT EXISTS index_bill_categories_type_sortOrder ON bill_categories (type, sortOrder)")
+    db.execSQL(
+        """
+        CREATE TABLE IF NOT EXISTS bill_templates (
+            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+            name TEXT NOT NULL,
+            type TEXT NOT NULL,
+            categoryId INTEGER NOT NULL,
+            amountCents INTEGER,
+            note TEXT NOT NULL,
+            sortOrder INTEGER NOT NULL,
+            createdAt INTEGER NOT NULL,
+            updatedAt INTEGER NOT NULL
+        )
+        """.trimIndent(),
+    )
+    db.execSQL("CREATE INDEX IF NOT EXISTS index_bill_templates_sortOrder ON bill_templates (sortOrder)")
+}
+
+private fun seedDefaultCategoryRows(db: SupportSQLiteDatabase) {
+    val now = System.currentTimeMillis()
+    defaultCategoryEntities(now).forEach { category ->
+        db.execSQL(
+            """
+            INSERT OR IGNORE INTO bill_categories (
+                id, name, type, iconIndex, sortOrder, isActive, isBuiltIn, createdAt, updatedAt
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """.trimIndent(),
+            arrayOf(
+                category.id,
+                category.name,
+                category.type.name,
+                category.iconIndex,
+                category.sortOrder,
+                1,
+                1,
+                category.createdAt,
+                category.updatedAt,
+            ),
+        )
     }
 }
 

@@ -29,11 +29,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.keepaccount.R
+import com.example.keepaccount.TemplateActivity
 import com.example.keepaccount.data.BillCategory
 import com.example.keepaccount.data.BillType
 import com.example.keepaccount.data.DefaultCategories
@@ -53,6 +56,7 @@ internal fun AddBillPage(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .testTag("add_bill_screen")
             .background(Color.White)
             .statusBarsPadding()
             .navigationBarsPadding()
@@ -122,6 +126,7 @@ internal fun AddBillFormContent(
     onShowDatePicker: () -> Unit,
     onShowNoteEditor: () -> Unit,
 ) {
+    val context = LocalContext.current
     SheetCloseOnly(onDismiss)
     Text(
         text = if (state.editingRecordId == null) stringResource(R.string.app_add_bill) else stringResource(R.string.add_bill_edit_title),
@@ -131,6 +136,19 @@ internal fun AddBillFormContent(
         textAlign = TextAlign.Center,
         fontWeight = FontWeight.SemiBold,
     )
+    if (state.editingRecordId == null) {
+        Text(
+            text = stringResource(R.string.template_choose),
+            color = BrandGreen,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { context.startActivity(TemplateActivity.createIntent(context)) }
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
     Row(
         modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -163,9 +181,8 @@ internal fun AddBillFormContent(
         style = MaterialTheme.typography.headlineMedium,
         fontWeight = FontWeight.Bold,
     )
-    val categories = when (state.type) {
-        BillType.INCOME -> DefaultCategories.income
-        BillType.EXPENSE, BillType.EXCLUDED -> DefaultCategories.expense
+    val categories = state.categories.filter {
+        it.isActive && it.type == if (state.type == BillType.INCOME) BillType.INCOME else BillType.EXPENSE
     }
     IconCategoryGrid(
         categories = categories,
@@ -234,13 +251,14 @@ internal fun IconCategoryGrid(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         CategoryIcon(
-                            category = category.id,
+                            category = category.id.takeIf { category.isBuiltIn },
+                            iconIndex = category.iconIndex,
                             contentAlpha = if (isSelected) 1f else 0.42f,
                             modifier = Modifier
                                 .size(34.dp),
                         )
                         Text(
-                            text = localizedCategoryName(category.id),
+                            text = if (category.isBuiltIn) localizedCategoryName(category.id) else category.name,
                             color = if (isSelected) BrandGreen else MutedText,
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,

@@ -10,7 +10,7 @@ KeepAccount 当前采用单模块 Android App、Room 3、Compose UI 和 Activity
 - 所有文件解析、自然语言解析和图片识别均在设备内完成，构建产物和最终 Manifest 均不得包含 `INTERNET` 权限。
 - 将现有 19 个分类迁移为可查询的持久化分类，同时保留原 ID、现有本地化名称、图标主题和历史账单。
 - 为批量导入提供预览、校验、确认和去重边界，避免静默写入错误数据。
-- 让模板、文字解析、OCR、小组件和快捷方式最终复用现有新增账单确认页，而不是绕过用户确认直接写库。
+- 让模板、文字解析、小组件和快捷方式最终复用现有新增账单确认页，而不是绕过用户确认直接写库；OCR 仅作为独立文字提取工具，不连接账单生成流程。
 
 **Non-Goals:**
 
@@ -51,17 +51,17 @@ Alternative: 只支持 CSV。不能覆盖用户明确要求的 Excel 工作流�
 
 ### 6. 所有快速入口都只生成 AddBill draft
 
-模板、动态快捷方式、AppWidget、文字解析和 OCR 通过 Intent extras 或共享 draft model 打开 `AddBillActivity`。用户必须在现有确认页检查类型、分类、金额、日期和备注后保存。动态快捷方式提供支出、收入和模板；小组件提供相同三个入口，模板入口打开模板选择页。
+模板、动态快捷方式和 AppWidget 通过 Intent extras 或共享 draft model 打开 `AddBillActivity`。用户必须在现有确认页检查类型、分类、金额、日期和备注后保存。动态快捷方式提供支出、收入和模板；小组件提供相同三个入口，模板入口打开模板选择页。文字解析不提供独立 UI，OCR 不属于快速记账入口，只返回可编辑、可复制的纯文字。
 
 ### 7. 智能文字解析使用确定性本地规则
 
-`LocalBillTextParser` 识别阿拉伯数字金额、今天/昨天/前天、常见日期格式、收入/支出关键词和 active 分类名称。无法确定的字段使用安全默认值并返回 warnings，原始文本作为备注候选。解析器不使用网络或模型，结果可重复且易测试。
+`LocalBillTextParser` 识别阿拉伯数字金额、今天/昨天/前天、常见日期格式、收入/支出关键词和 active 分类名称。无法确定的字段使用安全默认值并返回 warnings，原始文本作为备注候选。解析器不使用网络或模型，结果可重复且易测试；它作为可复用的内部能力保留，不提供独立页面或设置入口。
 
-### 8. OCR 使用两套 APK bundled 引擎并复用文字解析
+### 8. OCR 使用两套 APK bundled 引擎提供独立文字提取
 
 定义统一的 `OcrEngine` 接口，由 `OfflineOcrService` 根据用户选择分发到两套完全本地的实现：默认引擎为 `PP-OCRv5 mobile + ncnn`，备用引擎为 `ML Kit Chinese bundled`。PP-OCRv5 的检测模型、识别模型、字典和 ncnn 原生库随 APK 提供；ML Kit 只依赖 `com.google.mlkit:text-recognition-chinese` 的 bundled artifact，禁止使用 `com.google.android.gms:play-services-mlkit-text-recognition-chinese` 或任何 Play Services 动态下载版本。两套引擎均不得在首次使用或运行期间下载模型，也不得依赖设备安装 Google Play Services、HMS 或其他厂商服务。
 
-OCR 页面提供模型选择，初始默认 PP-OCRv5，并在 App 私有本地设置中保存用户上次选择。识别失败时显示错误和“使用另一模型重新识别”操作，但不得静默切换模型。用户通过 SAF 选择本地图片，选定引擎在设备内提取文字后统一交给 `LocalBillTextParser`；切换引擎只重新处理当前会话图片，不写入账单。Activity 或识别会话结束时关闭 ML Kit recognizer、释放 ncnn native 资源，并清除不再需要的图片引用和识别文本；图片 URI、识别文本、置信度和错误内容均不上传、不进入日志。
+OCR 页面提供模型选择，初始默认 PP-OCRv5，并在 App 私有本地设置中保存用户上次选择。识别失败时显示错误和“使用另一模型重新识别”操作，但不得静默切换模型。用户通过 SAF 选择本地图片，选定引擎在设备内提取文字后可以编辑并复制；切换引擎只重新处理当前会话图片。OCR 不调用 `LocalBillTextParser`，不解析金额、日期或分类，不生成账单 draft，也不打开账单确认页。Activity 或识别会话结束时关闭 ML Kit recognizer、释放 ncnn native 资源，并清除不再需要的图片引用和识别文本；图片 URI、识别文本、置信度和错误内容均不上传、不进入日志。
 
 Alternative: 只接入 ML Kit bundled。该方案接入简单，但不能让用户针对简繁混排、支付截图和实拍小票选择另一套识别模型，因此不采用。
 
@@ -69,7 +69,7 @@ Alternative: 同时接入 Paddle Lite 或 ONNX Runtime 运行相同 PP-OCRv5 模
 
 ### 9. 日历、文件工具和管理页面使用独立 Activity
 
-新增 `SearchActivity`、`CategoryManagementActivity`、`DataTransferActivity`、`TemplateActivity`、`TransactionCalendarActivity`、`SmartEntryActivity` 和 `OfflineOcrActivity`。主账本顶部提供搜索和日历入口，设置页提供分类、数据、模板和智能工具入口。独立 Activity 延续当前 AddBill、排行和换机页面模式，减少主 `LedgerUiState` 膨胀。
+新增 `SearchActivity`、`CategoryManagementActivity`、`DataTransferActivity`、`TemplateActivity`、`TransactionCalendarActivity` 和 `OfflineOcrActivity`。主账本顶部提供搜索和日历入口，设置页提供分类、数据、模板和 OCR 工具入口。独立 Activity 延续当前 AddBill、排行和换机页面模式，减少主 `LedgerUiState` 膨胀。
 
 ### 10. 备份格式升级并向后兼容
 
