@@ -15,6 +15,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -268,6 +272,9 @@ private fun KeepAccountScreen(
     onMoveTaskToBack: () -> Unit,
 ) {
     val detail = state.categoryDetail
+    var fireworksTrigger by remember { mutableIntStateOf(0) }
+    var fireworksEffect by remember { mutableStateOf<FireworksEffect?>(null) }
+    var rocketTrigger by remember { mutableIntStateOf(0) }
     val statusBarColor = when {
         detail != null -> Color.White
         state.selectedTab == AppTab.SETTINGS -> PageBg
@@ -358,6 +365,13 @@ private fun KeepAccountScreen(
                         onOpenCalendar = onOpenCalendar,
                         onOpenDataTransfer = onOpenDataTransfer,
                         onOpenOfflineOcr = onOpenOfflineOcr,
+                        onPlayFireworks = { effect ->
+                            fireworksEffect = effect
+                            fireworksTrigger = if (fireworksTrigger == Int.MAX_VALUE) 1 else fireworksTrigger + 1
+                        },
+                        onLaunchRocket = {
+                            rocketTrigger = if (rocketTrigger == Int.MAX_VALUE) 1 else rocketTrigger + 1
+                        },
                     )
                 }
             }
@@ -419,6 +433,29 @@ private fun KeepAccountScreen(
             onDismiss = onCloseRecordDetail,
             onEdit = onEditRecord,
             onDelete = onDeleteRecord,
+        )
+    }
+
+    val activeFireworksEffect = fireworksEffect
+    if (fireworksTrigger != 0 && activeFireworksEffect != null) {
+        FireworksOverlay(
+            trigger = fireworksTrigger,
+            effect = activeFireworksEffect,
+            onFinished = { finishedTrigger ->
+                if (fireworksTrigger == finishedTrigger) {
+                    fireworksTrigger = 0
+                    fireworksEffect = null
+                }
+            },
+        )
+    }
+
+    if (rocketTrigger != 0) {
+        RocketLaunchOverlay(
+            trigger = rocketTrigger,
+            onFinished = { finishedTrigger ->
+                if (rocketTrigger == finishedTrigger) rocketTrigger = 0
+            },
         )
     }
 }

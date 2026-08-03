@@ -19,13 +19,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Celebration
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.ImportExport
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +54,8 @@ internal fun SettingsPage(
     onOpenCalendar: () -> Unit,
     onOpenDataTransfer: () -> Unit,
     onOpenOfflineOcr: () -> Unit,
+    onPlayFireworks: (FireworksEffect) -> Unit,
+    onLaunchRocket: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -130,6 +135,29 @@ internal fun SettingsPage(
                 title = stringResource(R.string.settings_ocr_title),
                 subtitle = stringResource(R.string.settings_ocr_subtitle),
                 onClick = onOpenOfflineOcr,
+            )
+        }
+        Spacer(modifier = Modifier.height(18.dp))
+        SettingsSection(title = stringResource(R.string.settings_section_entertainment)) {
+            SettingsListItem(
+                icon = SettingsIconType.Fireworks,
+                title = stringResource(R.string.settings_fireworks_title),
+                subtitle = stringResource(R.string.settings_fireworks_subtitle),
+                onClick = { onPlayFireworks(FireworksEffect.DIRECT_BURST) },
+            )
+            SettingsDivider()
+            SettingsListItem(
+                icon = SettingsIconType.LaunchFireworks,
+                title = stringResource(R.string.settings_launch_fireworks_title),
+                subtitle = stringResource(R.string.settings_launch_fireworks_subtitle),
+                onClick = { onPlayFireworks(FireworksEffect.LAUNCH) },
+            )
+            SettingsDivider()
+            SettingsListItem(
+                icon = SettingsIconType.Rocket,
+                title = stringResource(R.string.settings_rocket_title),
+                subtitle = stringResource(R.string.settings_rocket_subtitle),
+                onClick = onLaunchRocket,
             )
         }
         Spacer(modifier = Modifier.height(24.dp))
@@ -231,6 +259,9 @@ private fun SettingsIconBadge(icon: SettingsIconType) {
                 SettingsIconType.Calendar -> Icons.Rounded.CalendarMonth
                 SettingsIconType.DataTransfer -> Icons.Rounded.ImportExport
                 SettingsIconType.Ocr -> Icons.Rounded.DocumentScanner
+                SettingsIconType.Fireworks -> Icons.Rounded.Celebration
+                SettingsIconType.LaunchFireworks -> Icons.Rounded.AutoAwesome
+                SettingsIconType.Rocket -> Icons.Rounded.RocketLaunch
             },
             contentDescription = null,
             modifier = Modifier.size(24.dp),
@@ -248,4 +279,7 @@ private enum class SettingsIconType {
     Calendar,
     DataTransfer,
     Ocr,
+    Fireworks,
+    LaunchFireworks,
+    Rocket,
 }

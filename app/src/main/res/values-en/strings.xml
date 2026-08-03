@@ -10,9 +10,17 @@
     <string name="language_title">Switch Language</string>
     <string name="change_phone_title">Change Phone</string>
     <string name="settings_section_personalize">Personalization</string>
+    <string name="settings_section_entertainment">Entertainment</string>
     <string name="settings_section_transfer">Data Transfer</string>
     <string name="settings_beauty_subtitle">Switch the ledger icon style</string>
     <string name="settings_language_subtitle">Change the display language</string>
+    <string name="settings_fireworks_title">Fireworks</string>
+    <string name="settings_fireworks_subtitle">Add a little celebration</string>
+    <string name="settings_rocket_title">Launch rocket</string>
+    <string name="settings_rocket_subtitle">Ignite and lift off</string>
+    <string name="rocket_launch_success">Launch successful</string>
+    <string name="settings_launch_fireworks_title">Launch fireworks</string>
+    <string name="settings_launch_fireworks_subtitle">Rise from the bottom, then burst</string>
     <string name="settings_change_phone_subtitle">Back up and import ledger data</string>
     <string name="change_phone_intro_title">Back up before switching phones, then import on the new phone</string>
     <string name="change_phone_intro_subtitle">Export the backup on the old phone, place it in the same path on the new phone, then import it. Duplicate bills are skipped automatically.</string>

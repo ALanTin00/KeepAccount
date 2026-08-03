@@ -11,9 +11,17 @@
 
     <string name="change_phone_title">佬鳳愛換機</string>
     <string name="settings_section_personalize">個人化</string>
+    <string name="settings_section_entertainment">娛樂</string>
     <string name="settings_section_transfer">資料遷移</string>
     <string name="settings_beauty_subtitle">切換帳本圖示風格</string>
     <string name="settings_language_subtitle">切換顯示語言</string>
+    <string name="settings_fireworks_title">放煙花</string>
+    <string name="settings_fireworks_subtitle">來點儀式感</string>
+    <string name="settings_rocket_title">發射火箭</string>
+    <string name="settings_rocket_subtitle">點火升空，奔赴星辰</string>
+    <string name="rocket_launch_success">發射成功</string>
+    <string name="settings_launch_fireworks_title">升空煙花</string>
+    <string name="settings_launch_fireworks_subtitle">從底部升空後綻放</string>
     <string name="settings_change_phone_subtitle">備份和讀取帳本資料</string>
     <string name="change_phone_intro_title">換手機前先備份，換手機後再讀取</string>
     <string name="change_phone_intro_subtitle">舊手機生成備份檔案，新手機放到同一路徑後讀取，重複帳單會自動跳過。</string>

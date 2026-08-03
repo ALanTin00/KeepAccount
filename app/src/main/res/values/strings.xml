@@ -11,9 +11,17 @@
 
     <string name="change_phone_title">佬凤爱换机</string>
     <string name="settings_section_personalize">个性化</string>
+    <string name="settings_section_entertainment">娱乐</string>
     <string name="settings_section_transfer">数据迁移</string>
     <string name="settings_beauty_subtitle">切换账本图标风格</string>
     <string name="settings_language_subtitle">切换显示语言</string>
+    <string name="settings_fireworks_title">放烟花</string>
+    <string name="settings_fireworks_subtitle">来点仪式感</string>
+    <string name="settings_rocket_title">发射火箭</string>
+    <string name="settings_rocket_subtitle">点火升空，奔赴星辰</string>
+    <string name="rocket_launch_success">发射成功</string>
+    <string name="settings_launch_fireworks_title">升空烟花</string>
+    <string name="settings_launch_fireworks_subtitle">从底部升空后绽放</string>
     <string name="settings_change_phone_subtitle">备份和读取账本数据</string>
     <string name="change_phone_intro_title">换手机前先备份，换手机后再读取</string>
     <string name="change_phone_intro_subtitle">旧手机生成备份文件，新手机放到同一路径后读取，重复账单会自动跳过。</string>

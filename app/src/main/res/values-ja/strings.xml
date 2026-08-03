@@ -10,9 +10,17 @@
     <string name="language_title">言語切替</string>
     <string name="change_phone_title">機種変更</string>
     <string name="settings_section_personalize">カスタマイズ</string>
+    <string name="settings_section_entertainment">エンターテインメント</string>
     <string name="settings_section_transfer">データ移行</string>
     <string name="settings_beauty_subtitle">帳簿アイコンのスタイルを切り替えます</string>
     <string name="settings_language_subtitle">表示言語を切り替えます</string>
+    <string name="settings_fireworks_title">花火</string>
+    <string name="settings_fireworks_subtitle">ちょっとしたお祝いを</string>
+    <string name="settings_rocket_title">ロケット発射</string>
+    <string name="settings_rocket_subtitle">点火して宇宙へ飛び立とう</string>
+    <string name="rocket_launch_success">発射成功</string>
+    <string name="settings_launch_fireworks_title">打ち上げ花火</string>
+    <string name="settings_launch_fireworks_subtitle">画面下から上がって花開きます</string>
     <string name="settings_change_phone_subtitle">帳簿データをバックアップして読み取ります</string>
     <string name="change_phone_intro_title">機種変更前にバックアップし、新しい端末で読み取ります</string>
     <string name="change_phone_intro_subtitle">古い端末でバックアップを作成し、新しい端末の同じ場所に置いて読み取ります。重複した記録は自動でスキップされます。</string>
