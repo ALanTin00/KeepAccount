@@ -64,17 +64,20 @@ fun OfflineOcrActivityContent(
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent(), viewModel::selectImage)
     BackHandler(onBack = onFinish)
 
+    SetStatusBarColor(Color.White)
     Column(
         Modifier
             .fillMaxSize()
-            .background(PageBg)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
+            .background(Color.White)
+            .statusBarsPadding(),
     ) {
         OcrTopBar(onFinish)
         Column(
             modifier = Modifier
                 .weight(1f)
+                .fillMaxWidth()
+                .background(PageBg)
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),

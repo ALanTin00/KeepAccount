@@ -11,5 +11,6 @@ data class BillDraftInput(
     val amountCents: Long? = null,
     val date: LocalDate = LocalDate.now(),
     val note: String = "",
+    val templateName: String? = null,
 )
 

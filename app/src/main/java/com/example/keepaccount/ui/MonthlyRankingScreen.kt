@@ -28,12 +28,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.keepaccount.AddBillActivity
 import com.example.keepaccount.R
 import com.example.keepaccount.data.BillRecordEntity
 import com.example.keepaccount.data.BillType
@@ -47,6 +49,7 @@ fun MonthlyRankingActivityContent(
     viewModel: LedgerViewModel = viewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
     SetStatusBarColor(Color.White)
 
     LaunchedEffect(month, type) {
@@ -61,6 +64,19 @@ fun MonthlyRankingActivityContent(
             month = month,
             type = type,
             onBack = onFinish,
+            onRecordClick = viewModel::openRecordDetail,
+        )
+    }
+
+    state.recordDetail?.let { record ->
+        RecordDetailSheet(
+            record = record,
+            onDismiss = viewModel::closeRecordDetail,
+            onEdit = {
+                viewModel.closeRecordDetail()
+                context.startActivity(AddBillActivity.createEditIntent(context, record))
+            },
+            onDelete = viewModel::deleteSelectedRecord,
         )
     }
 }
@@ -71,6 +87,7 @@ internal fun MonthlyRankingPage(
     month: YearMonth,
     type: BillType,
     onBack: () -> Unit,
+    onRecordClick: (BillRecordEntity) -> Unit,
 ) {
     var sort by remember { mutableStateOf(DetailSort.AMOUNT) }
     val records = remember(state.statisticsRecords, type, sort) {
@@ -154,7 +171,10 @@ internal fun MonthlyRankingPage(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
             ) {
                 items(records) { record ->
-                    FullRankingRecordRow(record = record)
+                    FullRankingRecordRow(
+                        record = record,
+                        onClick = { onRecordClick(record) },
+                    )
                 }
             }
         }
@@ -162,10 +182,11 @@ internal fun MonthlyRankingPage(
 }
 
 @Composable
-private fun FullRankingRecordRow(record: BillRecordEntity) {
+private fun FullRankingRecordRow(record: BillRecordEntity, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable(onClick = onClick)
             .padding(start = 16.dp, end = 16.dp, top = 14.dp),
         verticalAlignment = Alignment.Top,
     ) {

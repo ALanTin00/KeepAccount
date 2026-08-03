@@ -34,6 +34,7 @@ class AddBillActivity : LocalizedComponentActivity() {
                 amountCents = it.getLongExtra(EXTRA_AMOUNT_CENTS, 0L).takeIf { amount -> amount > 0 },
                 date = it.getStringExtra(EXTRA_DATE)?.let { value -> runCatching { LocalDate.parse(value) }.getOrNull() } ?: LocalDate.now(),
                 note = it.getStringExtra(EXTRA_NOTE).orEmpty(),
+                templateName = it.getStringExtra(EXTRA_TEMPLATE_NAME),
             )
         }
 
@@ -58,6 +59,7 @@ class AddBillActivity : LocalizedComponentActivity() {
         private const val EXTRA_NOTE = "extra_note"
         private const val EXTRA_RECORD_ID = "extra_record_id"
         private const val EXTRA_CREATED_AT = "extra_created_at"
+        private const val EXTRA_TEMPLATE_NAME = "extra_template_name"
 
         fun createIntent(context: Context, month: YearMonth): Intent =
             Intent(context, AddBillActivity::class.java)
@@ -69,12 +71,15 @@ class AddBillActivity : LocalizedComponentActivity() {
 
         fun createTemplateIntent(context: Context, template: BillTemplateEntity): Intent =
             createDraftIntent(
-                context = context,
-                type = template.type,
-                category = template.categoryId,
-                amountCents = template.amountCents,
-                date = LocalDate.now(),
-                note = template.note,
+                context,
+                BillDraftInput(
+                    type = template.type,
+                    category = template.categoryId,
+                    amountCents = template.amountCents,
+                    date = LocalDate.now(),
+                    note = template.note,
+                    templateName = template.name,
+                ),
             )
 
         fun createEditIntent(context: Context, record: BillRecordEntity): Intent =
@@ -103,6 +108,7 @@ class AddBillActivity : LocalizedComponentActivity() {
             ).apply {
                 draft.editingRecordId?.let { putExtra(EXTRA_RECORD_ID, it) }
                 putExtra(EXTRA_CREATED_AT, draft.editingCreatedAt)
+                draft.templateName?.let { putExtra(EXTRA_TEMPLATE_NAME, it) }
             }
 
         private fun createDraftIntent(

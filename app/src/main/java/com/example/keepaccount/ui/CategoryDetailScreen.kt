@@ -35,6 +35,7 @@ internal fun CategoryDetailPage(
     detail: CategoryDetailState,
     onBack: () -> Unit,
     onSortSelected: (DetailSort) -> Unit,
+    onRecordClick: (BillRecordEntity) -> Unit,
 ) {
     val records = state.statisticsRecords
         .filter { it.category == detail.category && it.type == state.statisticsMode }
@@ -96,8 +97,11 @@ internal fun CategoryDetailPage(
             )
         } else {
             LazyColumn {
-                items(records) { record ->
-                    DetailRecordRow(record = record)
+                items(records, key = { it.id }) { record ->
+                    DetailRecordRow(
+                        record = record,
+                        onClick = { onRecordClick(record) },
+                    )
                 }
             }
         }
@@ -119,10 +123,11 @@ internal fun SortChip(text: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-internal fun DetailRecordRow(record: BillRecordEntity) {
+internal fun DetailRecordRow(record: BillRecordEntity, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable(onClick = onClick)
             .padding(horizontal = 26.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

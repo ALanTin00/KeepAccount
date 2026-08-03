@@ -226,6 +226,7 @@
     <string name="action_use">使用</string>
     <string name="action_confirm">確定</string>
     <string name="action_export">匯出</string>
+    <string name="action_import">匯入</string>
     <string name="action_move_up">上移</string>
     <string name="action_move_down">下移</string>
     <string name="action_previous">上一個</string>
@@ -238,6 +239,7 @@
     <string name="category_name">分類名稱</string>
     <string name="category_built_in">內建分類</string>
     <string name="category_custom">自訂分類</string>
+    <string name="category_summary">共 %1$d 個分類，已啟用 %2$d 個</string>
     <string name="search_title">帳單搜尋</string>
     <string name="search_empty_title">沒有符合的帳單</string>
     <string name="search_empty_subtitle">調整搜尋條件後重試</string>
@@ -259,6 +261,10 @@
     <string name="search_clear_date">清除日期</string>
     <string name="template_title">帳單範本</string>
     <string name="template_choose">選擇範本</string>
+    <string name="template_select_title">選擇帳單範本</string>
+    <string name="template_choose_subtitle">快速填入分類、金額和備註</string>
+    <string name="template_applied">已套用：%1$s</string>
+    <string name="template_applied_subtitle">已填入範本內容，可繼續修改</string>
     <string name="template_empty_title">暫無範本</string>
     <string name="template_empty_subtitle">建立常用帳單範本</string>
     <string name="template_add">新增範本</string>

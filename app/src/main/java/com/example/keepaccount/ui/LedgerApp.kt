@@ -69,6 +69,7 @@ fun LedgerApp(
             onAppendAmount = viewModel::appendAmountInput,
             onDeleteAmount = viewModel::deleteAmountInput,
             onSaveAddBill = viewModel::saveAddBill,
+            onTemplateSelected = viewModel::applyTemplateToAddBill,
             onShowDatePicker = viewModel::showDatePicker,
             onDismissDatePicker = viewModel::dismissDatePicker,
             onChangeAddBillMonth = viewModel::changeAddBillMonth,
@@ -148,6 +149,7 @@ fun AddBillActivityContent(
                     onAppendAmount = viewModel::appendAmountInput,
                     onDeleteAmount = viewModel::deleteAmountInput,
                     onSave = { viewModel.saveAddBill(onSaved = onFinish) },
+                    onTemplateSelected = viewModel::applyTemplateToAddBill,
                     onShowDatePicker = viewModel::showDatePicker,
                     onShowNoteEditor = viewModel::showNoteEditor,
                 )
@@ -181,6 +183,7 @@ fun CategoryDetailActivityContent(
     viewModel: LedgerViewModel = viewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
     val detail = state.categoryDetail ?: CategoryDetailState(category = category)
     SetStatusBarColor(Color.White)
 
@@ -200,6 +203,19 @@ fun CategoryDetailActivityContent(
             detail = detail,
             onBack = onFinish,
             onSortSelected = viewModel::setCategoryDetailSort,
+            onRecordClick = viewModel::openRecordDetail,
+        )
+    }
+
+    state.recordDetail?.let { record ->
+        RecordDetailSheet(
+            record = record,
+            onDismiss = viewModel::closeRecordDetail,
+            onEdit = {
+                viewModel.closeRecordDetail()
+                context.startActivity(AddBillActivity.createEditIntent(context, record))
+            },
+            onDelete = viewModel::deleteSelectedRecord,
         )
     }
 }
@@ -222,6 +238,7 @@ private fun KeepAccountScreen(
     onAppendAmount: (String) -> Unit,
     onDeleteAmount: () -> Unit,
     onSaveAddBill: () -> Unit,
+    onTemplateSelected: (BillDraftInput) -> Unit,
     onShowDatePicker: () -> Unit,
     onDismissDatePicker: () -> Unit,
     onChangeAddBillMonth: (Long) -> Unit,
@@ -310,6 +327,7 @@ private fun KeepAccountScreen(
                     detail = detail,
                     onBack = onCloseCategoryDetail,
                     onSortSelected = onSetCategoryDetailSort,
+                    onRecordClick = onOpenRecordDetail,
                 )
             } else {
                 when (state.selectedTab) {
@@ -372,6 +390,7 @@ private fun KeepAccountScreen(
             onAppendAmount = onAppendAmount,
             onDeleteAmount = onDeleteAmount,
             onSave = onSaveAddBill,
+            onTemplateSelected = onTemplateSelected,
             onShowDatePicker = onShowDatePicker,
             onShowNoteEditor = onShowNoteEditor,
         )

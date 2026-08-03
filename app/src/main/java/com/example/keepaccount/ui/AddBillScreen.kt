@@ -1,5 +1,8 @@
 package com.example.keepaccount.ui
 
+import android.app.Activity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,9 +19,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -50,6 +58,7 @@ internal fun AddBillPage(
     onAppendAmount: (String) -> Unit,
     onDeleteAmount: () -> Unit,
     onSave: () -> Unit,
+    onTemplateSelected: (BillDraftInput) -> Unit,
     onShowDatePicker: () -> Unit,
     onShowNoteEditor: () -> Unit,
 ) {
@@ -70,6 +79,7 @@ internal fun AddBillPage(
             onAppendAmount = onAppendAmount,
             onDeleteAmount = onDeleteAmount,
             onSave = onSave,
+            onTemplateSelected = onTemplateSelected,
             onShowDatePicker = onShowDatePicker,
             onShowNoteEditor = onShowNoteEditor,
         )
@@ -86,6 +96,7 @@ internal fun AddBillSheet(
     onAppendAmount: (String) -> Unit,
     onDeleteAmount: () -> Unit,
     onSave: () -> Unit,
+    onTemplateSelected: (BillDraftInput) -> Unit,
     onShowDatePicker: () -> Unit,
     onShowNoteEditor: () -> Unit,
 ) {
@@ -107,6 +118,7 @@ internal fun AddBillSheet(
                 onAppendAmount = onAppendAmount,
                 onDeleteAmount = onDeleteAmount,
                 onSave = onSave,
+                onTemplateSelected = onTemplateSelected,
                 onShowDatePicker = onShowDatePicker,
                 onShowNoteEditor = onShowNoteEditor,
             )
@@ -123,10 +135,16 @@ internal fun AddBillFormContent(
     onAppendAmount: (String) -> Unit,
     onDeleteAmount: () -> Unit,
     onSave: () -> Unit,
+    onTemplateSelected: (BillDraftInput) -> Unit,
     onShowDatePicker: () -> Unit,
     onShowNoteEditor: () -> Unit,
 ) {
     val context = LocalContext.current
+    val templatePicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            TemplateActivity.selectedTemplateDraft(result.data)?.let(onTemplateSelected)
+        }
+    }
     SheetCloseOnly(onDismiss)
     Text(
         text = if (state.editingRecordId == null) stringResource(R.string.app_add_bill) else stringResource(R.string.add_bill_edit_title),
@@ -137,17 +155,9 @@ internal fun AddBillFormContent(
         fontWeight = FontWeight.SemiBold,
     )
     if (state.editingRecordId == null) {
-        Text(
-            text = stringResource(R.string.template_choose),
-            color = BrandGreen,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { context.startActivity(TemplateActivity.createIntent(context)) }
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.SemiBold,
-        )
+        TemplateChooserRow(state.appliedTemplateName) {
+            templatePicker.launch(TemplateActivity.createSelectionIntent(context))
+        }
     }
     Row(
         modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
@@ -212,6 +222,64 @@ internal fun AddBillFormContent(
         confirmText = if (state.editingRecordId == null) stringResource(R.string.common_confirm) else stringResource(R.string.common_save),
     )
 }
+
+@Composable
+private fun TemplateChooserRow(
+    appliedTemplateName: String?,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .padding(horizontal = 14.dp, vertical = 6.dp)
+            .fillMaxWidth()
+            .height(60.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(SoftGreen)
+            .clickable(onClick = onClick)
+            .testTag("add_bill_template_entry")
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(BrandGreen),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (appliedTemplateName == null) Icons.AutoMirrored.Outlined.ReceiptLong else Icons.Filled.CheckCircle,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(21.dp),
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = appliedTemplateName?.let { stringResource(R.string.template_applied, it) }
+                    ?: stringResource(R.string.template_choose),
+                modifier = Modifier.testTag("add_bill_template_status"),
+                color = DarkGreen,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = stringResource(
+                    if (appliedTemplateName == null) R.string.template_choose_subtitle else R.string.template_applied_subtitle,
+                ),
+                color = MutedText,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = DarkGreen)
+    }
+}
+
 @Composable
 internal fun ModeSegment(text: String, selected: Boolean, onClick: () -> Unit) {
     Text(

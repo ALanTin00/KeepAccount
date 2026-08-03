@@ -58,10 +58,43 @@ import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.abs
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DatePickerSheet(
     state: AddBillState,
+    onDismiss: () -> Unit,
+    onChangeMonth: (Long) -> Unit,
+    onDateSelected: (LocalDate) -> Unit,
+) {
+    DatePickerSheetContent(
+        month = state.calendarMonth,
+        selectedDate = state.date,
+        onDismiss = onDismiss,
+        onChangeMonth = onChangeMonth,
+        onDateSelected = onDateSelected,
+    )
+}
+
+@Composable
+internal fun DatePickerSheet(
+    selectedDate: LocalDate,
+    onDismiss: () -> Unit,
+    onDateSelected: (LocalDate) -> Unit,
+) {
+    var calendarMonth by remember(selectedDate) { mutableStateOf(YearMonth.from(selectedDate)) }
+    DatePickerSheetContent(
+        month = calendarMonth,
+        selectedDate = selectedDate,
+        onDismiss = onDismiss,
+        onChangeMonth = { delta -> calendarMonth = calendarMonth.plusMonths(delta) },
+        onDateSelected = onDateSelected,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DatePickerSheetContent(
+    month: YearMonth,
+    selectedDate: LocalDate,
     onDismiss: () -> Unit,
     onChangeMonth: (Long) -> Unit,
     onDateSelected: (LocalDate) -> Unit,
@@ -74,8 +107,8 @@ internal fun DatePickerSheet(
         Column(modifier = Modifier.padding(bottom = 28.dp)) {
             SheetTitle(stringResource(R.string.select_time), onDismiss)
             CalendarGrid(
-                month = state.calendarMonth,
-                selectedDate = state.date,
+                month = month,
+                selectedDate = selectedDate,
                 onChangeMonth = onChangeMonth,
                 onDateSelected = onDateSelected,
             )

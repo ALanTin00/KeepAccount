@@ -215,6 +215,7 @@
     <string name="action_use">Use</string>
     <string name="action_confirm">OK</string>
     <string name="action_export">Export</string>
+    <string name="action_import">Import</string>
     <string name="action_move_up">Move up</string>
     <string name="action_move_down">Move down</string>
     <string name="action_previous">Previous</string>
@@ -227,6 +228,7 @@
     <string name="category_name">Category name</string>
     <string name="category_built_in">Built-in category</string>
     <string name="category_custom">Custom category</string>
+    <string name="category_summary">%1$d categories, %2$d enabled</string>
     <string name="search_title">Bill search</string>
     <string name="search_empty_title">No matching bills</string>
     <string name="search_empty_subtitle">Adjust the filters and try again</string>
@@ -248,6 +250,10 @@
     <string name="search_clear_date">Clear date</string>
     <string name="template_title">Bill templates</string>
     <string name="template_choose">Choose template</string>
+    <string name="template_select_title">Choose bill template</string>
+    <string name="template_choose_subtitle">Fill category, amount, and note</string>
+    <string name="template_applied">Applied: %1$s</string>
+    <string name="template_applied_subtitle">Template applied; you can still edit every field</string>
     <string name="template_empty_title">No templates</string>
     <string name="template_empty_subtitle">Create a frequently used bill template</string>
     <string name="template_add">Add template</string>

@@ -29,26 +29,26 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChevronLeft
@@ -62,7 +62,6 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Payments
-import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -76,6 +75,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -107,27 +107,31 @@ fun CategoryManagementActivityContent(
     var showEditor by remember { mutableStateOf(false) }
     BackHandler(onBack = onFinish)
     ToolPage(title = stringResource(R.string.category_management_title), onBack = onFinish, testTag = "category_management_screen") {
-            TypeSegments(selectedType) { selectedType = it }
-            val rows = state.categories.filter { it.type == selectedType }
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(bottom = 88.dp),
-            ) {
-                items(rows, key = { it.id }) { category ->
-                    CategoryManagementRow(
-                        category = category,
-                        onMoveUp = { viewModel.moveCategory(category, -1) },
-                        onMoveDown = { viewModel.moveCategory(category, 1) },
-                        onToggle = { viewModel.setCategoryActive(category, it) },
-                        onEdit = {
-                            editing = category
-                            showEditor = true
-                        },
-                        onDelete = { viewModel.deleteCategory(category) },
-                    )
-                    ToolDivider()
-                }
+        TypeSegments(selectedType) { selectedType = it }
+        val rows = state.categories.filter { it.type == selectedType }
+        CategoryListSummary(total = rows.size, active = rows.count { it.isActive })
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            itemsIndexed(rows, key = { _, category -> category.id }) { index, category ->
+                CategoryManagementRow(
+                    category = category,
+                    canMoveUp = index > 0,
+                    canMoveDown = index < rows.lastIndex,
+                    onMoveUp = { viewModel.moveCategory(category, -1) },
+                    onMoveDown = { viewModel.moveCategory(category, 1) },
+                    onToggle = { viewModel.setCategoryActive(category, it) },
+                    onEdit = {
+                        editing = category
+                        showEditor = true
+                    },
+                    onDelete = { viewModel.deleteCategory(category) },
+                )
             }
+        }
+        Surface(color = Color.White) {
             Button(
                 onClick = {
                     editing = null
@@ -135,10 +139,16 @@ fun CategoryManagementActivityContent(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .height(48.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = BrandGreen),
-                shape = RoundedCornerShape(6.dp),
-            ) { Text(stringResource(R.string.category_add)) }
+                shape = RoundedCornerShape(8.dp),
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(7.dp))
+                Text(stringResource(R.string.category_add), fontWeight = FontWeight.SemiBold)
+            }
+        }
     }
     state.message?.let { MessageDialog(productivityMessageText(it), viewModel::clearMessage) }
     if (showEditor) {
@@ -155,47 +165,128 @@ fun CategoryManagementActivityContent(
 }
 
 @Composable
+private fun CategoryListSummary(total: Int, active: Int) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.category_summary, total, active),
+            color = MutedText,
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+}
+
+@Composable
 private fun CategoryManagementRow(
     category: BillCategory,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onToggle: (Boolean) -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Row(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("category_row_${category.id}")
-            .height(76.dp)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .testTag("category_row_${category.id}"),
+        color = Color.White,
+        shape = RoundedCornerShape(8.dp),
     ) {
-        CategoryIcon(
-            category = category.id.takeIf { category.isBuiltIn },
-            iconIndex = category.iconIndex,
-            modifier = Modifier.size(42.dp),
-            contentAlpha = if (category.isActive) 1f else 0.4f,
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = categoryDisplayName(category),
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(74.dp)
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    modifier = Modifier.size(46.dp),
+                    color = if (category.isActive) SoftGreen else Color(0xFFF0F2F1),
+                    shape = RoundedCornerShape(8.dp),
+                ) {
+                    CategoryIcon(
+                        category = category.id.takeIf { category.isBuiltIn },
+                        iconIndex = category.iconIndex,
+                        modifier = Modifier.padding(5.dp),
+                        contentAlpha = if (category.isActive) 1f else 0.42f,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = categoryDisplayName(category),
+                        color = if (category.isActive) Color(0xFF242725) else MutedText,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        stringResource(if (category.isBuiltIn) R.string.category_built_in else R.string.category_custom),
+                        color = MutedText,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Switch(
+                    checked = category.isActive,
+                    onCheckedChange = onToggle,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = BrandGreen,
+                        checkedBorderColor = BrandGreen,
+                        uncheckedThumbColor = Color.White,
+                        uncheckedTrackColor = Color(0xFFE1E5E2),
+                        uncheckedBorderColor = Color(0xFFD4D9D6),
+                    ),
+                )
+            }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 72.dp)
+                    .height(1.dp)
+                    .background(Divider),
             )
-            Text(
-                stringResource(if (category.isBuiltIn) R.string.category_built_in else R.string.category_custom),
-                color = MutedText,
-                style = MaterialTheme.typography.bodySmall,
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(42.dp)
+                    .padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CompactImageCommand(
+                    R.drawable.ic_category_move_up,
+                    stringResource(R.string.action_move_up),
+                    onMoveUp,
+                    enabled = canMoveUp,
+                )
+                CompactImageCommand(
+                    R.drawable.ic_category_move_down,
+                    stringResource(R.string.action_move_down),
+                    onMoveDown,
+                    enabled = canMoveDown,
+                )
+                Spacer(Modifier.width(4.dp))
+                CompactImageCommand(R.drawable.ic_category_edit, stringResource(R.string.action_edit), onEdit)
+                if (!category.isBuiltIn) {
+                    CompactImageCommand(
+                        R.drawable.ic_category_delete,
+                        stringResource(R.string.action_delete),
+                        onDelete,
+                    )
+                }
+            }
         }
-        CompactIconCommand(Icons.Filled.KeyboardArrowUp, stringResource(R.string.action_move_up), onMoveUp)
-        CompactIconCommand(Icons.Filled.KeyboardArrowDown, stringResource(R.string.action_move_down), onMoveDown)
-        CompactIconCommand(Icons.Outlined.Edit, stringResource(R.string.action_edit), onEdit)
-        if (!category.isBuiltIn) CompactIconCommand(Icons.Outlined.Delete, stringResource(R.string.action_delete), onDelete)
-        Switch(checked = category.isActive, onCheckedChange = onToggle)
     }
 }
 
@@ -412,10 +503,14 @@ private fun SearchForm(
         }
     }
     selectingStartDate?.let { isStartDate ->
-        SearchDatePickerDialog(
-            currentValue = if (isStartDate) form.startDate else form.endDate,
+        val currentValue = if (isStartDate) form.startDate else form.endDate
+        val selectedDate = remember(currentValue) {
+            runCatching { LocalDate.parse(currentValue) }.getOrElse { LocalDate.now() }
+        }
+        DatePickerSheet(
+            selectedDate = selectedDate,
             onDismiss = { selectingStartDate = null },
-            onConfirm = { date ->
+            onDateSelected = { date ->
                 onUpdate {
                     if (isStartDate) it.copy(startDate = date.toString()) else it.copy(endDate = date.toString())
                 }
@@ -598,42 +693,13 @@ private fun SearchDateField(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SearchDatePickerDialog(
-    currentValue: String,
-    onDismiss: () -> Unit,
-    onConfirm: (LocalDate) -> Unit,
-) {
-    val currentDate = remember(currentValue) { runCatching { LocalDate.parse(currentValue) }.getOrNull() }
-    val pickerState = androidx.compose.material3.rememberDatePickerState(
-        initialSelectedDateMillis = currentDate?.toEpochDay()?.times(MILLIS_PER_DAY),
-    )
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    pickerState.selectedDateMillis?.let { millis ->
-                        onConfirm(LocalDate.ofEpochDay(millis / MILLIS_PER_DAY))
-                    }
-                },
-                enabled = pickerState.selectedDateMillis != null,
-            ) { Text(stringResource(R.string.action_confirm)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    ) {
-        DatePicker(state = pickerState)
-    }
-}
-
 @Composable
 private fun SearchResultSummary(count: Int) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Outlined.ReceiptLong, contentDescription = null, tint = DarkGreen, modifier = Modifier.size(19.dp))
+        Icon(Icons.AutoMirrored.Outlined.ReceiptLong, contentDescription = null, tint = DarkGreen, modifier = Modifier.size(19.dp))
         Spacer(Modifier.width(8.dp))
         Text(
             text = stringResource(R.string.search_result_count, count),
@@ -657,15 +723,20 @@ private fun SearchResultDateHeader(date: LocalDate) {
 @Composable
 fun TemplateActivityContent(
     onFinish: () -> Unit,
+    selectionMode: Boolean = false,
+    onTemplateSelected: (BillTemplateEntity) -> Unit = {},
     viewModel: ProductivityViewModel = viewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
-    val context = LocalContext.current
     var editing by remember { mutableStateOf<BillTemplateEntity?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<BillTemplateEntity?>(null) }
     BackHandler(onBack = onFinish)
-    ToolPage(title = stringResource(R.string.template_title), onBack = onFinish, testTag = "template_screen") {
+    ToolPage(
+        title = stringResource(if (selectionMode) R.string.template_select_title else R.string.template_title),
+        onBack = onFinish,
+        testTag = if (selectionMode) "template_selection_screen" else "template_screen",
+    ) {
         if (state.templates.isEmpty()) {
             EmptyState(stringResource(R.string.template_empty_title), stringResource(R.string.template_empty_subtitle), Modifier.weight(1f))
         } else {
@@ -675,8 +746,9 @@ fun TemplateActivityContent(
                     TemplateRow(
                         template = template,
                         category = category,
+                        selectionMode = selectionMode,
                         onUse = {
-                            if (category?.isActive == true) context.startActivity(AddBillActivity.createTemplateIntent(context, template))
+                            if (category?.isActive == true) onTemplateSelected(template)
                         },
                         onEdit = { editing = template; showEditor = true },
                         onDelete = { pendingDelete = template },
@@ -722,13 +794,23 @@ fun TemplateActivityContent(
 private fun TemplateRow(
     template: BillTemplateEntity,
     category: BillCategory?,
+    selectionMode: Boolean,
     onUse: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth().height(82.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    val canUse = category?.isActive == true
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(82.dp)
+            .clickable(enabled = canUse, onClick = onUse)
+            .testTag("template_select_${template.id}")
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         CategoryIcon(iconIndex = template.iconIndex, modifier = Modifier.size(42.dp), contentAlpha = if (category?.isActive == true) 1f else 0.35f)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -739,16 +821,20 @@ private fun TemplateRow(
                 style = MaterialTheme.typography.bodySmall,
             )
         }
-        CompactIconCommand(Icons.Filled.KeyboardArrowUp, stringResource(R.string.action_move_up), onMoveUp)
-        CompactIconCommand(Icons.Filled.KeyboardArrowDown, stringResource(R.string.action_move_down), onMoveDown)
-        CompactIconCommand(Icons.Outlined.Edit, stringResource(R.string.action_edit), onEdit)
-        CompactIconCommand(
-            Icons.Outlined.Delete,
-            stringResource(R.string.action_delete),
-            onDelete,
-            modifier = Modifier.testTag("template_delete_${template.id}"),
-        )
-        CompactIconCommand(Icons.Filled.PlayArrow, stringResource(R.string.action_use), onUse, enabled = category?.isActive == true)
+        if (selectionMode) {
+            Icon(Icons.Filled.ChevronRight, contentDescription = stringResource(R.string.action_use), tint = if (canUse) DarkGreen else MutedText)
+        } else {
+            CompactImageCommand(R.drawable.ic_category_move_up, stringResource(R.string.action_move_up), onMoveUp)
+            CompactImageCommand(R.drawable.ic_category_move_down, stringResource(R.string.action_move_down), onMoveDown)
+            CompactImageCommand(R.drawable.ic_category_edit, stringResource(R.string.action_edit), onEdit)
+            CompactImageCommand(
+                R.drawable.ic_category_delete,
+                stringResource(R.string.action_delete),
+                onDelete,
+                modifier = Modifier.testTag("template_delete_${template.id}"),
+            )
+            CompactIconCommand(Icons.Filled.PlayArrow, stringResource(R.string.action_use), onUse, enabled = canUse)
+        }
     }
 }
 
@@ -993,7 +1079,14 @@ private fun TemplateDeleteConfirmationDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag("template_delete_confirm_dialog"),
-        icon = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+        icon = {
+            Icon(
+                painter = painterResource(R.drawable.ic_category_delete),
+                contentDescription = null,
+                tint = Color.Unspecified,
+                modifier = Modifier.size(28.dp),
+            )
+        },
         title = { Text(stringResource(R.string.template_delete_title)) },
         text = { Text(stringResource(R.string.template_delete_message, template.name)) },
         confirmButton = {
@@ -1443,8 +1536,6 @@ private fun calendarRecordAmountText(record: BillRecordEntity): String = when (r
     BillType.EXCLUDED -> centsText(record.amountCents)
 }
 
-private const val MILLIS_PER_DAY = 86_400_000L
-
 @Composable
 private fun ToolPage(
     title: String,
@@ -1452,7 +1543,8 @@ private fun ToolPage(
     testTag: String,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().testTag(testTag).background(PageBg).statusBarsPadding().navigationBarsPadding()) {
+    SetStatusBarColor(Color.White)
+    Column(Modifier.fillMaxSize().testTag(testTag).background(Color.White).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(56.dp).background(Color.White), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack, modifier = Modifier.width(56.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
@@ -1460,15 +1552,47 @@ private fun ToolPage(
             Text(title, Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(56.dp))
         }
-        content()
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .background(PageBg)
+                .navigationBarsPadding(),
+            content = content,
+        )
     }
 }
 
 @Composable
 private fun TypeSegments(selected: BillType, onSelected: (BillType) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(BillType.EXPENSE, BillType.INCOME).forEach { type ->
-            FilterChoice(localizedBillTypeLabel(type), selected == type, { onSelected(type) }, Modifier.weight(1f))
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        color = Color.White,
+        shape = RoundedCornerShape(8.dp),
+    ) {
+        Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf(BillType.EXPENSE, BillType.INCOME).forEach { type ->
+                val isSelected = selected == type
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(40.dp)
+                        .clickable { onSelected(type) },
+                    color = if (isSelected) BrandGreen else Color.Transparent,
+                    shape = RoundedCornerShape(6.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = localizedBillTypeLabel(type),
+                            color = if (isSelected) Color.White else Color(0xFF454946),
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -1505,13 +1629,32 @@ private fun CompactIconCommand(
     label: String,
     onClick: () -> Unit,
     enabled: Boolean = true,
+    tint: Color = BrandGreen,
     modifier: Modifier = Modifier,
 ) {
     IconButton(onClick = onClick, enabled = enabled, modifier = modifier.size(32.dp)) {
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = if (enabled) BrandGreen else MutedText,
+            tint = if (enabled) tint else MutedText.copy(alpha = 0.45f),
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+@Composable
+private fun CompactImageCommand(
+    iconRes: Int,
+    label: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = modifier.size(32.dp)) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = label,
+            tint = if (enabled) Color.Unspecified else MutedText.copy(alpha = 0.45f),
             modifier = Modifier.size(20.dp),
         )
     }

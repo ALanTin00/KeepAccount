@@ -209,7 +209,34 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
                     calendarMonth = YearMonth.from(draft.date),
                     note = draft.note,
                     noteDraft = draft.note,
+                    appliedTemplateName = draft.templateName,
                     categories = state.activeCategories,
+                ),
+            )
+        }
+    }
+
+    fun applyTemplateToAddBill(template: BillDraftInput) {
+        _uiState.update { state ->
+            val current = state.addBillState ?: return@update state
+            val categoryType = if (template.type == BillType.INCOME) BillType.INCOME else BillType.EXPENSE
+            val category = state.activeCategories.firstOrNull {
+                it.id == template.category && it.type == categoryType
+            }?.id ?: state.activeCategories.firstOrNull { it.type == categoryType }?.id
+                ?: if (categoryType == BillType.INCOME) {
+                    DefaultCategories.income.first().id
+                } else {
+                    DefaultCategories.expense.first().id
+                }
+            state.copy(
+                addBillState = current.copy(
+                    type = template.type,
+                    category = category,
+                    amountInput = template.amountCents?.let { "%.2f".format(it / 100.0) }.orEmpty(),
+                    note = template.note,
+                    noteDraft = template.note,
+                    appliedTemplateName = template.templateName,
+                    errorMessage = null,
                 ),
             )
         }
@@ -655,6 +682,7 @@ data class AddBillState(
     val calendarMonth: YearMonth = YearMonth.now(),
     val note: String = "",
     val noteDraft: String = "",
+    val appliedTemplateName: String? = null,
     val errorMessage: String? = null,
     val isDatePickerVisible: Boolean = false,
     val isNoteEditorVisible: Boolean = false,

@@ -226,6 +226,7 @@
     <string name="action_use">使用</string>
     <string name="action_confirm">确定</string>
     <string name="action_export">导出</string>
+    <string name="action_import">导入</string>
     <string name="action_move_up">上移</string>
     <string name="action_move_down">下移</string>
     <string name="action_previous">上一个</string>
@@ -238,6 +239,7 @@
     <string name="category_name">分类名称</string>
     <string name="category_built_in">内置分类</string>
     <string name="category_custom">自定义分类</string>
+    <string name="category_summary">共 %1$d 个分类，已启用 %2$d 个</string>
     <string name="search_title">账单搜索</string>
     <string name="search_empty_title">没有匹配账单</string>
     <string name="search_empty_subtitle">调整搜索条件后重试</string>
@@ -259,6 +261,10 @@
     <string name="search_clear_date">清除日期</string>
     <string name="template_title">账单模板</string>
     <string name="template_choose">选择模板</string>
+    <string name="template_select_title">选择账单模板</string>
+    <string name="template_choose_subtitle">快速填充分类、金额和备注</string>
+    <string name="template_applied">已套用：%1$s</string>
+    <string name="template_applied_subtitle">已填充模板内容，可继续修改</string>
     <string name="template_empty_title">暂无模板</string>
     <string name="template_empty_subtitle">创建常用账单模板</string>
     <string name="template_add">新增模板</string>

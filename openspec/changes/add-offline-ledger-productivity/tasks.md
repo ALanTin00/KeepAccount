@@ -40,6 +40,7 @@
 - [x] 6.2 Build the template management and selection page.
 - [x] 6.3 Extend AddBillActivity/ViewModel to accept template and quick-entry draft inputs without auto-saving.
 - [x] 6.4 Add template entry points from add-bill and settings/tools UI.
+- [x] 6.5 完善新增账单页的模板选择闭环，使用 Activity Result 回填当前表单，重排明显入口，并验证选择过程不创建账单。
 
 ## 7. Local Smart Entry and Offline OCR
 

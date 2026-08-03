@@ -1,5 +1,7 @@
 package com.example.keepaccount
 
+import android.app.Activity
+import android.app.Application
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -8,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import java.time.LocalDate
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -17,7 +20,10 @@ import com.example.keepaccount.data.BillType
 import com.example.keepaccount.data.CategoryRepository
 import com.example.keepaccount.data.TemplateMutationResult
 import com.example.keepaccount.data.TemplateRepository
+import com.example.keepaccount.ui.BillDraftInput
+import com.example.keepaccount.ui.LedgerViewModel
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -83,6 +89,79 @@ class ProductivityUiInstrumentedTest {
     }
 
     @Test
+    fun choosingTemplate_returnsToCurrentFormAndDoesNotCreateBill() = runBlocking {
+        val database = AppDatabase.getInstance(context)
+        database.billTemplateDao().deleteAll()
+        CategoryRepository(database).ensureBuiltIns()
+        val saved = TemplateRepository(database).save(
+            name = "早餐模板",
+            type = BillType.EXPENSE,
+            categoryId = 1,
+            amountCents = 1_234,
+            note = "少糖",
+            iconIndex = 4,
+        ) as TemplateMutationResult.Success
+        val countBefore = database.billRecordDao().countAllRecords()
+        val selectedDate = LocalDate.of(2026, 7, 15)
+
+        ActivityScenario.launch<AddBillActivity>(AddBillActivity.createDateIntent(context, selectedDate)).use { scenario ->
+            waitForTag("add_bill_template_entry")
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        }
+
+        val selectedDraft = ActivityScenario.launchActivityForResult<TemplateActivity>(
+            TemplateActivity.createSelectionIntent(context),
+        ).use { scenario ->
+            waitForTag("template_selection_screen")
+            waitForTag("template_select_${saved.id}")
+            composeRule.onNodeWithTag("template_select_${saved.id}").performClick()
+            val result = scenario.result
+            assertEquals(Activity.RESULT_OK, result.resultCode)
+            requireNotNull(TemplateActivity.selectedTemplateDraft(result.resultData))
+        }
+
+        val viewModel = LedgerViewModel(context.applicationContext as Application)
+        viewModel.openAddBillDraft(BillDraftInput(date = selectedDate))
+        viewModel.applyTemplateToAddBill(selectedDraft)
+        val form = requireNotNull(viewModel.uiState.value.addBillState)
+        assertEquals("早餐模板", form.appliedTemplateName)
+        assertEquals(BillType.EXPENSE, form.type)
+        assertEquals(1, form.category)
+        assertEquals("12.34", form.amountInput)
+        assertEquals("少糖", form.note)
+        assertEquals(selectedDate, form.date)
+        assertEquals(countBefore, database.billRecordDao().countAllRecords())
+    }
+
+    @Test
+    fun usingTemplateFromManagement_returnsToTemplatePageAfterClosingDraft() = runBlocking {
+        val database = AppDatabase.getInstance(context)
+        database.billTemplateDao().deleteAll()
+        CategoryRepository(database).ensureBuiltIns()
+        val saved = TemplateRepository(database).save(
+            name = "Return flow template",
+            type = BillType.EXPENSE,
+            categoryId = 1,
+            amountCents = 1_234,
+            note = "",
+            iconIndex = 4,
+        ) as TemplateMutationResult.Success
+        val countBefore = database.billRecordDao().countAllRecords()
+
+        ActivityScenario.launch<TemplateActivity>(TemplateActivity.createIntent(context)).use {
+            waitForTag("template_screen")
+            composeRule.onNodeWithTag("template_select_${saved.id}").performClick()
+            waitForTag("add_bill_screen")
+
+            finishResumedActivity()
+
+            waitForTag("template_screen")
+            composeRule.onNodeWithTag("template_select_${saved.id}").assertExists()
+            assertEquals(countBefore, database.billRecordDao().countAllRecords())
+        }
+    }
+
+    @Test
     fun cancellingWidgetAndLauncherQuickEntries_doesNotCreateBill() = runBlocking {
         val database = AppDatabase.getInstance(context)
         database.billRecordDao().deleteAll()
@@ -115,6 +194,14 @@ class ProductivityUiInstrumentedTest {
         }
 
         assertTrue(database.billRecordDao().getAllRecords().isEmpty())
+    }
+
+    private fun waitForTag(tag: String) {
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            runCatching {
+                composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
+        }
     }
 
     private fun finishResumedActivity() {

@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -161,7 +163,18 @@ private fun CategoryIconThemeButton(
                 textAlign = TextAlign.Start,
             )
             if (selected) {
-                Text(stringResource(R.string.common_selected), fontWeight = FontWeight.SemiBold)
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .background(Color.White, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_category_check),
+                        contentDescription = stringResource(R.string.common_selected),
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
             }
         }
     }
