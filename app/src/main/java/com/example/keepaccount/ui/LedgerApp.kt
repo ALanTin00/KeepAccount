@@ -289,6 +289,7 @@ private fun KeepAccountScreen(
 
     Scaffold(
         containerColor = statusBarColor,
+        contentColor = Color(0xFF202124),
         bottomBar = {
             if (detail == null) {
                 BottomNavigation(

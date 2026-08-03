@@ -6,13 +6,13 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.example.keepaccount.ui.OfflineOcrActivityContent
-import com.example.keepaccount.ui.theme.KeepAccountTheme
+import com.example.keepaccount.ui.theme.KeepAccountToolTheme
 
 class OfflineOcrActivity : LocalizedComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { KeepAccountTheme { OfflineOcrActivityContent(::finish) } }
+        setContent { KeepAccountToolTheme { OfflineOcrActivityContent(::finish) } }
     }
 
     companion object {

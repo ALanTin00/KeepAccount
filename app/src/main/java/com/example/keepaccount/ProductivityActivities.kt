@@ -13,13 +13,13 @@ import com.example.keepaccount.ui.SearchActivityContent
 import com.example.keepaccount.ui.TemplateActivityContent
 import com.example.keepaccount.ui.TransactionCalendarActivityContent
 import com.example.keepaccount.ui.CurrentCategoryIconThemeProvider
-import com.example.keepaccount.ui.theme.KeepAccountTheme
+import com.example.keepaccount.ui.theme.KeepAccountToolTheme
 
 class SearchActivity : LocalizedComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { KeepAccountTheme { CurrentCategoryIconThemeProvider { SearchActivityContent(::finish) } } }
+        setContent { KeepAccountToolTheme { CurrentCategoryIconThemeProvider { SearchActivityContent(::finish) } } }
     }
 
     companion object {
@@ -31,7 +31,7 @@ class CategoryManagementActivity : LocalizedComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { KeepAccountTheme { CurrentCategoryIconThemeProvider { CategoryManagementActivityContent(::finish) } } }
+        setContent { KeepAccountToolTheme { CurrentCategoryIconThemeProvider { CategoryManagementActivityContent(::finish) } } }
     }
 
     companion object {
@@ -47,7 +47,7 @@ class TemplateActivity : LocalizedComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            KeepAccountTheme {
+            KeepAccountToolTheme {
                 CurrentCategoryIconThemeProvider {
                     TemplateActivityContent(
                         onFinish = ::finish,
@@ -110,7 +110,7 @@ class TransactionCalendarActivity : LocalizedComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { KeepAccountTheme { CurrentCategoryIconThemeProvider { TransactionCalendarActivityContent(::finish) } } }
+        setContent { KeepAccountToolTheme { CurrentCategoryIconThemeProvider { TransactionCalendarActivityContent(::finish) } } }
     }
 
     companion object {

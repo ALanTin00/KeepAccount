@@ -7,13 +7,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.example.keepaccount.ui.DataTransferActivityContent
 import com.example.keepaccount.ui.CurrentCategoryIconThemeProvider
-import com.example.keepaccount.ui.theme.KeepAccountTheme
+import com.example.keepaccount.ui.theme.KeepAccountToolTheme
 
 class DataTransferActivity : LocalizedComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { KeepAccountTheme { CurrentCategoryIconThemeProvider { DataTransferActivityContent(::finish) } } }
+        setContent { KeepAccountToolTheme { CurrentCategoryIconThemeProvider { DataTransferActivityContent(::finish) } } }
     }
 
     companion object {
