@@ -158,6 +158,8 @@ fun OfflineOcrActivityContent(
                     label = { Text(stringResource(R.string.ocr_recognized_text)) },
                     enabled = !state.isProcessing,
                     maxLines = 10,
+                    shape = RoundedCornerShape(8.dp),
+                    colors = toolOutlinedTextFieldColors(),
                 )
                 Button(
                     onClick = { copied = copyOcrTextToClipboard(context, state.recognizedText) },

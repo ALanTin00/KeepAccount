@@ -29,7 +29,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -168,16 +167,9 @@ internal fun NoteEditorSheet(
                 textStyle = MaterialTheme.typography.bodyMedium.copy(color = Color(0xFF202124)),
                 maxLines = 2,
                 shape = RoundedCornerShape(10.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color(0xFF202124),
-                    unfocusedTextColor = Color(0xFF202124),
-                    focusedContainerColor = Color(0xFFF7F8F7),
-                    unfocusedContainerColor = Color(0xFFF7F8F7),
-                    cursorColor = BrandGreen,
-                    focusedBorderColor = BrandGreen,
+                colors = toolOutlinedTextFieldColors(
+                    containerColor = Color(0xFFF7F8F7),
                     unfocusedBorderColor = Color(0xFFE0E5E2),
-                    focusedPlaceholderColor = Color(0xFFB4B8B5),
-                    unfocusedPlaceholderColor = Color(0xFFB4B8B5),
                 ),
             )
             Text(
@@ -259,6 +251,8 @@ internal fun RecordDetailSheet(
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
+            containerColor = Color.White,
+            textContentColor = ToolTextPrimary,
             text = { Text(stringResource(R.string.detail_delete_confirm)) },
             confirmButton = {
                 Button(
@@ -276,6 +270,7 @@ internal fun RecordDetailSheet(
                     Text(stringResource(R.string.common_cancel))
                 }
             },
+            shape = RoundedCornerShape(8.dp),
         )
     }
 }

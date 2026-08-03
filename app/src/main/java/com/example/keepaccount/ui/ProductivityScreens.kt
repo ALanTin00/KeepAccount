@@ -38,7 +38,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -302,10 +301,21 @@ private fun CategoryEditorDialog(
     var iconIndex by remember(category) { mutableStateOf(category?.iconIndex ?: 0) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        titleContentColor = ToolTextPrimary,
+        textContentColor = ToolTextPrimary,
         title = { Text(stringResource(if (category == null) R.string.category_add else R.string.category_edit)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(value = name, onValueChange = { name = it.take(20) }, label = { Text(stringResource(R.string.category_name)) }, singleLine = true)
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it.take(20) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.category_name)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(8.dp),
+                    colors = toolOutlinedTextFieldColors(),
+                )
                 if (category == null) TypeSegments(type) { type = it }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items((0..18).toList()) { index ->
@@ -324,6 +334,7 @@ private fun CategoryEditorDialog(
         },
         confirmButton = { TextButton(onClick = { onSave(category?.id, name, type, iconIndex) }) { Text(stringResource(R.string.action_save)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        shape = RoundedCornerShape(8.dp),
     )
 }
 
@@ -543,12 +554,9 @@ private fun SearchKeywordField(
         shape = RoundedCornerShape(10.dp),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = Color(0xFFF4F6F5),
-            unfocusedContainerColor = Color(0xFFF4F6F5),
-            focusedBorderColor = BrandGreen,
+        colors = toolOutlinedTextFieldColors(
+            containerColor = Color(0xFFF4F6F5),
             unfocusedBorderColor = Color.Transparent,
-            cursorColor = BrandGreen,
         ),
     )
 }
@@ -643,11 +651,7 @@ private fun SearchAmountField(
         singleLine = true,
         shape = RoundedCornerShape(8.dp),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = BrandGreen,
-            unfocusedBorderColor = Divider,
-            cursorColor = BrandGreen,
-        ),
+        colors = toolOutlinedTextFieldColors(),
     )
 }
 
@@ -911,6 +915,7 @@ private fun TemplateEditorDialog(
                             label = { Text(stringResource(R.string.template_name)) },
                             singleLine = true,
                             shape = RoundedCornerShape(6.dp),
+                            colors = toolOutlinedTextFieldColors(),
                         )
                         TemplateEditorSectionLabel(stringResource(R.string.template_type))
                         TemplateTypeSegments(type) { selectedType ->
@@ -933,6 +938,7 @@ private fun TemplateEditorDialog(
                             singleLine = true,
                             shape = RoundedCornerShape(6.dp),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            colors = toolOutlinedTextFieldColors(),
                         )
                         OutlinedTextField(
                             value = note,
@@ -942,6 +948,7 @@ private fun TemplateEditorDialog(
                             minLines = 2,
                             maxLines = 3,
                             shape = RoundedCornerShape(6.dp),
+                            colors = toolOutlinedTextFieldColors(),
                         )
                     }
                     Row(
@@ -1079,6 +1086,9 @@ private fun TemplateDeleteConfirmationDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag("template_delete_confirm_dialog"),
+        containerColor = Color.White,
+        titleContentColor = ToolTextPrimary,
+        textContentColor = ToolTextPrimary,
         icon = {
             Icon(
                 painter = painterResource(R.drawable.ic_category_delete),
@@ -1667,8 +1677,11 @@ private fun ToolDivider() = Box(Modifier.fillMaxWidth().padding(start = 70.dp).h
 private fun MessageDialog(message: String, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        textContentColor = ToolTextPrimary,
         text = { Text(message) },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_confirm)) } },
+        shape = RoundedCornerShape(8.dp),
     )
 }
 
