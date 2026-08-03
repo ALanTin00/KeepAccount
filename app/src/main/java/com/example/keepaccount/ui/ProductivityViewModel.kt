@@ -168,6 +168,10 @@ class ProductivityViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
+    fun refreshSearchResults() {
+        if (_uiState.value.hasSearched) search()
+    }
+
     fun changeCalendarMonth(delta: Long) {
         _uiState.update {
             val month = it.calendarMonth.plusMonths(delta)

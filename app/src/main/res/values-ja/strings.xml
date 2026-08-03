@@ -107,6 +107,7 @@
     <string name="ledger_day_income">収入 %1$s</string>
     <string name="add_bill_edit_title">記録を編集</string>
     <string name="add_bill_invalid_amount">有効な金額を入力してください</string>
+    <string name="add_bill_record_missing">この記録は存在しません。戻って一覧を更新してください。</string>
     <string name="note_placeholder">メモを入力</string>
     <string name="detail_title">記録の詳細</string>
     <string name="detail_type">種類</string>

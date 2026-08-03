@@ -6,7 +6,10 @@ import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "bill_categories",
-    indices = [Index(value = ["type", "sortOrder"])],
+    indices = [
+        Index(value = ["type", "sortOrder"]),
+        Index(value = ["syncId"], unique = true),
+    ],
 )
 data class BillCategoryEntity(
     @PrimaryKey(autoGenerate = true)
@@ -19,6 +22,7 @@ data class BillCategoryEntity(
     val isBuiltIn: Boolean = false,
     val createdAt: Long,
     val updatedAt: Long,
+    val syncId: String = newSyncId(),
 )
 
 fun BillCategoryEntity.toDomain(): BillCategory =
@@ -30,4 +34,3 @@ fun BillCategoryEntity.toDomain(): BillCategory =
         isActive = isActive,
         isBuiltIn = isBuiltIn,
     )
-

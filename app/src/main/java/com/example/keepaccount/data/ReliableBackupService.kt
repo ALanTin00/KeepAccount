@@ -7,7 +7,6 @@ import android.util.JsonReader
 import android.util.JsonToken
 import android.util.JsonWriter
 import androidx.room.withTransaction
-import androidx.sqlite.db.SimpleSQLiteQuery
 import com.example.keepaccount.AppLocaleManager
 import com.example.keepaccount.R
 import java.io.BufferedInputStream
@@ -116,7 +115,7 @@ class ReliableBackupService internal constructor(
             val validation = validateFile(snapshot)
             val result = try {
                 when (validation.version) {
-                    BACKUP_VERSION, PREVIOUS_BACKUP_VERSION -> restoreVerified(snapshot, validation)
+                    in MIN_VERIFIED_BACKUP_VERSION..BACKUP_VERSION -> restoreVerified(snapshot, validation)
                     1, 2 -> restoreLegacy(snapshot, validation)
                     else -> throw BackupException(localized(R.string.backup_file_version_too_high))
                 }
@@ -210,7 +209,7 @@ class ReliableBackupService internal constructor(
             throw BackupException(localized(R.string.backup_file_size_invalid))
         }
         return when (val version = readVersion(file)) {
-            BACKUP_VERSION, PREVIOUS_BACKUP_VERSION -> {
+            in MIN_VERIFIED_BACKUP_VERSION..BACKUP_VERSION -> {
                 val parsed = parseVerified(file, version, onReferences = { _, _ -> }, onRecord = {})
                 BackupValidation(version, parsed.counts, integrityVerified = true)
             }
@@ -231,7 +230,6 @@ class ReliableBackupService internal constructor(
         snapshot: File,
         validation: BackupValidation,
     ): VerifiedBackupRestoreResult = database.withTransaction {
-        val seen = readAllContentKeys()
         val batch = ArrayList<BillRecordEntity>(RESTORE_BATCH_SIZE)
         var imported = 0
         var skipped = 0
@@ -240,10 +238,16 @@ class ReliableBackupService internal constructor(
 
         suspend fun flushBatch() {
             if (batch.isEmpty()) return
-            val unique = batch.filter { seen.add(it.contentKey()) }
-            if (unique.isNotEmpty()) recordDao.insertAll(unique)
-            imported += unique.size
-            skipped += batch.size - unique.size
+            val distinctBySyncId = LinkedHashMap<String, BillRecordEntity>(batch.size)
+            batch.forEach { entity -> distinctBySyncId.putIfAbsent(entity.syncId, entity) }
+            val candidates = distinctBySyncId.values.toList()
+            val existing = if (candidates.isEmpty()) emptySet() else {
+                recordDao.getExistingSyncIds(candidates.map { it.syncId }).toHashSet()
+            }
+            val pending = candidates.filterNot { it.syncId in existing }
+            val inserted = if (pending.isEmpty()) 0 else recordDao.insertAllIgnoring(pending).count { it != -1L }
+            imported += inserted
+            skipped += batch.size - inserted
             batch.clear()
         }
 
@@ -251,12 +255,12 @@ class ReliableBackupService internal constructor(
             file = snapshot,
             expectedVersion = validation.version,
             onReferences = { categories, templates ->
-                categoryContext = restoreReferences(categories, templates)
+                categoryContext = restoreReferences(categories, templates, validation.version)
                 operationHook(ReliableBackupStage.AFTER_REFERENCE_RESTORE)
             },
             onRecord = { record ->
                 val context = categoryContext ?: throw BackupException(localized(R.string.backup_file_invalid))
-                batch += record.toRestoredEntity(context)
+                batch += record.toRestoredEntity(context, validation.version)
                 processed += 1
                 if (batch.size >= RESTORE_BATCH_SIZE) flushBatch()
             },
@@ -285,17 +289,22 @@ class ReliableBackupService internal constructor(
     ): VerifiedBackupRestoreResult {
         val legacy = readLegacyFile(snapshot)
         return database.withTransaction {
-            val context = restoreReferences(legacy.categories, legacy.templates)
+            val context = restoreReferences(legacy.categories, legacy.templates, validation.version)
             operationHook(ReliableBackupStage.AFTER_REFERENCE_RESTORE)
-            val seen = readAllContentKeys()
             var imported = 0
             var skipped = 0
             legacy.records.chunked(RESTORE_BATCH_SIZE).forEach { sourceBatch ->
-                val entities = sourceBatch.map { it.toRestoredEntity(context) }
-                val unique = entities.filter { seen.add(it.contentKey()) }
-                if (unique.isNotEmpty()) recordDao.insertAll(unique)
-                imported += unique.size
-                skipped += entities.size - unique.size
+                val entities = sourceBatch.map { it.toRestoredEntity(context, validation.version) }
+                val distinctBySyncId = LinkedHashMap<String, BillRecordEntity>(entities.size)
+                entities.forEach { entity -> distinctBySyncId.putIfAbsent(entity.syncId, entity) }
+                val candidates = distinctBySyncId.values.toList()
+                val existing = if (candidates.isEmpty()) emptySet() else {
+                    recordDao.getExistingSyncIds(candidates.map { it.syncId }).toHashSet()
+                }
+                val pending = candidates.filterNot { it.syncId in existing }
+                val inserted = if (pending.isEmpty()) 0 else recordDao.insertAllIgnoring(pending).count { it != -1L }
+                imported += inserted
+                skipped += entities.size - inserted
             }
             if (
                 legacy.records.size != validation.counts.records ||
@@ -317,21 +326,62 @@ class ReliableBackupService internal constructor(
     private suspend fun restoreReferences(
         backupCategories: List<BillBackupCategory>,
         backupTemplates: List<BillBackupTemplate>,
+        backupVersion: Int,
     ): RestoredCategoryContext {
-        val defaultsById = defaultCategoryEntities().associateBy { it.id }
-        val normalizedCategories = backupCategories
-            .asSequence()
-            .filter { it.id > 0 && it.name.isNotBlank() }
-            .distinctBy { it.id }
-            .map { backup ->
-                val entity = backup.toEntity().copy(iconIndex = backup.iconIndex.coerceIn(0, 18))
-                defaultsById[backup.id]?.let { builtIn ->
-                    entity.copy(name = builtIn.name, type = builtIn.type, isBuiltIn = true)
-                } ?: entity.copy(isBuiltIn = false)
+        val defaults = defaultCategoryEntities()
+        val defaultsById = defaults.associateBy { it.id }
+        categoryDao.insertAll(defaults)
+
+        val sourceCategoryIds = HashSet<Int>(backupCategories.size)
+        val sourceCategorySyncIds = HashSet<String>(backupCategories.size)
+        val localBySyncId = categoryDao.getAll().associateBy { it.syncId }.toMutableMap()
+        val mappedCategoryIds = HashMap<Int, Int>(backupCategories.size)
+
+        backupCategories.forEach { backup ->
+            if (backup.id <= 0 || backup.name.isBlank() || !sourceCategoryIds.add(backup.id)) {
+                throw BackupException(localized(R.string.backup_file_invalid))
             }
-            .toList()
-        if (normalizedCategories.isNotEmpty()) categoryDao.upsertAll(normalizedCategories)
-        categoryDao.insertAll(defaultCategoryEntities())
+            val builtIn = defaultsById[backup.id]
+            val syncId = builtIn?.syncId
+                ?: backup.syncId.normalizedSyncId()
+                ?: legacyCategorySyncId(backup)
+            if (!sourceCategorySyncIds.add(syncId)) {
+                throw BackupException(localized(R.string.backup_file_invalid))
+            }
+
+            val existing = builtIn?.let { categoryDao.getById(it.id) } ?: localBySyncId[syncId]
+            val desired = if (builtIn != null) {
+                requireNotNull(existing).copy(
+                    name = builtIn.name,
+                    type = builtIn.type,
+                    iconIndex = backup.iconIndex.coerceIn(0, 18),
+                    sortOrder = backup.sortOrder,
+                    isActive = backup.isActive,
+                    isBuiltIn = true,
+                    createdAt = backup.createdAt,
+                    updatedAt = backup.updatedAt,
+                    syncId = builtIn.syncId,
+                )
+            } else {
+                backup.toEntity().copy(
+                    id = existing?.id ?: 0,
+                    iconIndex = backup.iconIndex.coerceIn(0, 18),
+                    isBuiltIn = false,
+                    syncId = syncId,
+                )
+            }
+
+            val localId = if (existing != null) {
+                categoryDao.update(desired.copy(id = existing.id))
+                existing.id
+            } else {
+                categoryDao.insert(desired.copy(id = 0)).takeIf { it > 0 }?.toInt()
+                    ?: categoryDao.getBySyncId(syncId)?.id
+                    ?: throw BackupException(localized(R.string.backup_file_invalid))
+            }
+            mappedCategoryIds[backup.id] = localId
+            localBySyncId[syncId] = requireNotNull(categoryDao.getById(localId))
+        }
 
         var categories = categoryDao.getAll()
         BillType.entries.filter { it != BillType.EXCLUDED }.forEach { type ->
@@ -342,28 +392,42 @@ class ReliableBackupService internal constructor(
             }
         }
         categories = categoryDao.getAll()
-        val byId = categories.associateBy { it.id }
+        val byLocalId = categories.associateBy { it.id }
         val activeByType = categories.filter { it.isActive }.groupBy { it.type }
+        val fallbackByType = activeByType.mapValues { (_, rows) -> rows.first().id }
 
-        val validTemplates = backupTemplates
-            .asSequence()
-            .filter { it.id > 0 && it.name.isNotBlank() }
-            .distinctBy { it.id }
-            .mapNotNull { template ->
-                val referenced = byId[template.categoryId]?.takeIf { it.type == template.type }
-                val categoryId = referenced?.id ?: activeByType[template.type]?.firstOrNull()?.id
-                    ?: return@mapNotNull null
-                template.toEntity().copy(
-                    categoryId = categoryId,
-                    amountCents = template.amountCents?.takeIf { it > 0 },
-                )
+        val sourceTemplateSyncIds = HashSet<String>(backupTemplates.size)
+        val localTemplatesBySyncId = templateDao.getAll().associateBy { it.syncId }
+        backupTemplates.forEach { backup ->
+            if (backup.id <= 0 || backup.name.isBlank()) {
+                throw BackupException(localized(R.string.backup_file_invalid))
             }
-            .toList()
-        if (validTemplates.isNotEmpty()) templateDao.insertAll(validTemplates)
+            val syncId = backup.syncId.normalizedSyncId() ?: legacyTemplateSyncId(backup)
+            if (!sourceTemplateSyncIds.add(syncId)) {
+                throw BackupException(localized(R.string.backup_file_invalid))
+            }
+            val mappedId = mappedCategoryIds[backup.categoryId]
+            val referenced = mappedId?.let(byLocalId::get)?.takeIf { it.type == backup.type }
+            if (backupVersion >= BACKUP_VERSION && referenced == null) {
+                throw BackupException(localized(R.string.backup_restore_no_category))
+            }
+            val categoryId = referenced?.id ?: fallbackByType[backup.type]
+                ?: throw BackupException(localized(R.string.backup_restore_no_category))
+            val existing = localTemplatesBySyncId[syncId]
+            val desired = backup.toEntity().copy(
+                id = existing?.id ?: 0,
+                categoryId = categoryId,
+                amountCents = backup.amountCents?.takeIf { it > 0 },
+                syncId = syncId,
+            )
+            if (existing == null) templateDao.insert(desired) else templateDao.update(desired)
+        }
 
         return RestoredCategoryContext(
-            byId = categories.associateBy { it.id },
-            fallbackByType = activeByType.mapValues { (_, rows) -> rows.first().id },
+            byBackupId = mappedCategoryIds,
+            byLocalId = byLocalId,
+            fallbackByType = fallbackByType,
+            strictReferences = backupVersion >= BACKUP_VERSION,
         )
     }
 
@@ -394,7 +458,11 @@ class ReliableBackupService internal constructor(
                     val categories = ArrayList<BillBackupCategory>(counts.categories)
                     reader.beginArray()
                     while (reader.hasNext()) {
-                        val category = readCategory(reader, categories.size)
+                        val category = readCategory(
+                            reader,
+                            categories.size,
+                            includesSyncId = expectedVersion >= BACKUP_VERSION,
+                        )
                         categories += category
                         digest.category(category)
                     }
@@ -408,7 +476,8 @@ class ReliableBackupService internal constructor(
                         val template = readTemplate(
                             reader,
                             templates.size,
-                            includesIcon = expectedVersion >= BACKUP_VERSION,
+                            includesIcon = expectedVersion >= VERSION_WITH_TEMPLATE_ICON,
+                            includesSyncId = expectedVersion >= BACKUP_VERSION,
                         )
                         templates += template
                         digest.template(template)
@@ -422,7 +491,11 @@ class ReliableBackupService internal constructor(
                     reader.beginArray()
                     while (reader.hasNext()) {
                         if (recordCount >= MAX_RECORD_COUNT) throw BackupException(localized(R.string.backup_count_limit_exceeded))
-                        val record = readRecord(reader, recordCount)
+                        val record = readRecord(
+                            reader,
+                            recordCount,
+                            includesSyncId = expectedVersion >= BACKUP_VERSION,
+                        )
                         digest.record(record)
                         onRecord(record)
                         recordCount += 1
@@ -481,10 +554,16 @@ class ReliableBackupService internal constructor(
         return BackupCounts(records, categories, templates)
     }
 
-    private fun readCategory(reader: JsonReader, index: Int): BillBackupCategory {
+    private fun readCategory(reader: JsonReader, index: Int, includesSyncId: Boolean): BillBackupCategory {
         reader.beginObject()
         expectName(reader, FIELD_ID)
         val id = reader.nextInt().requireAtLeast(1, FIELD_ID)
+        val syncId = if (includesSyncId) {
+            expectName(reader, FIELD_SYNC_ID)
+            reader.nextString().requireSyncId()
+        } else {
+            null
+        }
         expectName(reader, FIELD_NAME)
         val name = reader.nextString().requireLength(1, MAX_NAME_LENGTH, FIELD_NAME)
         expectName(reader, FIELD_TYPE)
@@ -502,17 +581,24 @@ class ReliableBackupService internal constructor(
         expectName(reader, FIELD_UPDATED_AT)
         val updatedAt = reader.nextLong().requireAtLeast(1L, FIELD_UPDATED_AT)
         reader.endObject()
-        return BillBackupCategory(id, name, type, iconIndex, sortOrder, isActive, isBuiltIn, createdAt, updatedAt)
+        return BillBackupCategory(id, name, type, iconIndex, sortOrder, isActive, isBuiltIn, createdAt, updatedAt, syncId)
     }
 
     private fun readTemplate(
         reader: JsonReader,
         index: Int,
         includesIcon: Boolean,
+        includesSyncId: Boolean,
     ): BillBackupTemplate {
         reader.beginObject()
         expectName(reader, FIELD_ID)
         val id = reader.nextLong().requireAtLeast(1L, FIELD_ID)
+        val syncId = if (includesSyncId) {
+            expectName(reader, FIELD_SYNC_ID)
+            reader.nextString().requireSyncId()
+        } else {
+            null
+        }
         expectName(reader, FIELD_NAME)
         val name = reader.nextString().requireLength(1, MAX_NAME_LENGTH, FIELD_NAME)
         expectName(reader, FIELD_TYPE)
@@ -541,13 +627,19 @@ class ReliableBackupService internal constructor(
             0
         }
         reader.endObject()
-        return BillBackupTemplate(id, name, type, categoryId, amount, note, sortOrder, createdAt, updatedAt, iconIndex)
+        return BillBackupTemplate(id, name, type, categoryId, amount, note, sortOrder, createdAt, updatedAt, iconIndex, syncId)
     }
 
-    private fun readRecord(reader: JsonReader, index: Int): BillBackupRecord {
+    private fun readRecord(reader: JsonReader, index: Int, includesSyncId: Boolean): BillBackupRecord {
         reader.beginObject()
         expectName(reader, FIELD_ID)
         val id = reader.nextLong().requireAtLeast(0L, FIELD_ID)
+        val syncId = if (includesSyncId) {
+            expectName(reader, FIELD_SYNC_ID)
+            reader.nextString().requireSyncId()
+        } else {
+            null
+        }
         expectName(reader, FIELD_TYPE)
         val type = readType(reader, index)
         expectName(reader, FIELD_CATEGORY)
@@ -563,7 +655,7 @@ class ReliableBackupService internal constructor(
         expectName(reader, FIELD_UPDATED_AT)
         val updatedAt = reader.nextLong().requireAtLeast(1L, FIELD_UPDATED_AT)
         reader.endObject()
-        return BillBackupRecord(id, type, category, amount, note, occurredAt, createdAt, updatedAt)
+        return BillBackupRecord(id, type, category, amount, note, occurredAt, createdAt, updatedAt, syncId)
     }
 
     private fun readType(reader: JsonReader, index: Int): BillType = runCatching {
@@ -572,14 +664,20 @@ class ReliableBackupService internal constructor(
         throw BackupException(localized(R.string.backup_record_type_invalid, index + 1))
     }
 
-    private fun BillBackupRecord.toRestoredEntity(context: RestoredCategoryContext): BillRecordEntity {
+    private fun BillBackupRecord.toRestoredEntity(
+        context: RestoredCategoryContext,
+        backupVersion: Int,
+    ): BillRecordEntity {
         val expectedType = if (type == BillType.INCOME) BillType.INCOME else BillType.EXPENSE
-        val restoredCategory = context.byId[category]
-            ?.takeIf { it.type == expectedType }
-            ?.id
-            ?: context.fallbackByType[expectedType]
+        val mappedId = context.byBackupId[category]
+        val mappedCategory = mappedId?.let(context.byLocalId::get)?.takeIf { it.type == expectedType }
+        if (context.strictReferences && mappedCategory == null) {
+            throw BackupException(localized(R.string.backup_restore_no_category))
+        }
+        val restoredCategory = mappedCategory?.id ?: context.fallbackByType[expectedType]
             ?: throw BackupException(localized(R.string.backup_restore_no_category))
-        return toEntity().copy(category = restoredCategory)
+        val restoredSyncId = syncId.normalizedSyncId() ?: legacyRecordSyncId(this, backupVersion)
+        return toEntity().copy(category = restoredCategory, syncId = restoredSyncId)
     }
 
     private fun BackupCounts.validate() {
@@ -606,34 +704,18 @@ class ReliableBackupService internal constructor(
     private fun String.requireLength(minimum: Int, maximum: Int, field: String): String =
         takeIf { length in minimum..maximum } ?: throw BackupException(localized(R.string.backup_file_field_invalid, field))
 
+    private fun String.requireSyncId(): String = normalizedSyncId()
+        ?: throw BackupException(localized(R.string.backup_file_field_invalid, FIELD_SYNC_ID))
+
     private fun copyAndSync(source: File, destination: File) {
         FileInputStream(source).use { input ->
             FileOutputStream(destination).use { output ->
                 input.copyTo(output, FILE_BUFFER_SIZE)
+
                 output.flush()
                 output.fd.sync()
             }
         }
-    }
-
-    private fun readAllContentKeys(): MutableSet<BillRecordContentKey> {
-        val keys = HashSet<BillRecordContentKey>()
-        database.query(
-            SimpleSQLiteQuery(
-                "SELECT type, category, amountCents, occurredAt, note FROM bill_records",
-            ),
-        ).use { cursor ->
-            while (cursor.moveToNext()) {
-                keys += BillRecordContentKey(
-                    type = BillType.valueOf(cursor.getString(0)),
-                    category = cursor.getInt(1),
-                    amountCents = cursor.getLong(2),
-                    occurredAt = cursor.getLong(3),
-                    note = cursor.getString(4),
-                )
-            }
-        }
-        return keys
     }
 
     private fun atomicRename(source: File, destination: File) {
@@ -655,8 +737,9 @@ class ReliableBackupService internal constructor(
         AppLocaleManager.wrap(appContext).getString(resId, *args)
 
     private companion object {
-        const val BACKUP_VERSION = 4
-        const val PREVIOUS_BACKUP_VERSION = 3
+        const val BACKUP_VERSION = 5
+        const val MIN_VERIFIED_BACKUP_VERSION = 3
+        const val VERSION_WITH_TEMPLATE_ICON = 4
         const val EXPORT_BATCH_SIZE = 500
         const val RESTORE_BATCH_SIZE = 500
         const val FILE_BUFFER_SIZE = 64 * 1024
@@ -675,6 +758,7 @@ class ReliableBackupService internal constructor(
         const val FIELD_TEMPLATES = "templates"
         const val FIELD_SHA256 = "payloadSha256"
         const val FIELD_ID = "id"
+        const val FIELD_SYNC_ID = "syncId"
         const val FIELD_NAME = "name"
         const val FIELD_TYPE = "type"
         const val FIELD_ICON_INDEX = "iconIndex"
@@ -706,8 +790,41 @@ private data class BackupValidation(
 private data class ParsedVerifiedBackup(val counts: BackupCounts)
 
 private data class RestoredCategoryContext(
-    val byId: Map<Int, BillCategoryEntity>,
+    val byBackupId: Map<Int, Int>,
+    val byLocalId: Map<Int, BillCategoryEntity>,
     val fallbackByType: Map<BillType, Int>,
+    val strictReferences: Boolean,
+)
+
+private fun legacyCategorySyncId(value: BillBackupCategory): String = deterministicSyncId(
+    "legacy-backup-category",
+    value.id,
+    value.name,
+    value.type.name,
+    value.createdAt,
+)
+
+private fun legacyTemplateSyncId(value: BillBackupTemplate): String = deterministicSyncId(
+    "legacy-backup-template",
+    value.id,
+    value.name,
+    value.type.name,
+    value.categoryId,
+    value.amountCents,
+    value.note,
+    value.createdAt,
+)
+
+private fun legacyRecordSyncId(value: BillBackupRecord, backupVersion: Int): String = deterministicSyncId(
+    "legacy-backup-record-v$backupVersion",
+    value.id,
+    value.type.name,
+    value.category,
+    value.amountCents,
+    value.note,
+    value.occurredAt,
+    value.createdAt,
+    value.updatedAt,
 )
 
 private class CanonicalBackupDigest(private val version: Int) {
@@ -724,6 +841,7 @@ private class CanonicalBackupDigest(private val version: Int) {
     fun category(value: BillBackupCategory) {
         byte('C'.code)
         int(value.id)
+        if (version >= 5) string(requireNotNull(value.syncId))
         string(value.name)
         string(value.type.name)
         int(value.iconIndex)
@@ -737,6 +855,7 @@ private class CanonicalBackupDigest(private val version: Int) {
     fun template(value: BillBackupTemplate) {
         byte('T'.code)
         long(value.id)
+        if (version >= 5) string(requireNotNull(value.syncId))
         string(value.name)
         string(value.type.name)
         int(value.categoryId)
@@ -751,6 +870,7 @@ private class CanonicalBackupDigest(private val version: Int) {
     fun record(value: BillBackupRecord) {
         byte('R'.code)
         long(value.id)
+        if (version >= 5) string(requireNotNull(value.syncId))
         string(value.type.name)
         int(value.category)
         long(value.amountCents)
@@ -797,6 +917,7 @@ private fun writeCounts(writer: JsonWriter, counts: BackupCounts) {
 private fun writeCategory(writer: JsonWriter, value: BillBackupCategory) {
     writer.beginObject()
     writer.name("id").value(value.id.toLong())
+    writer.name("syncId").value(requireNotNull(value.syncId))
     writer.name("name").value(value.name)
     writer.name("type").value(value.type.name)
     writer.name("iconIndex").value(value.iconIndex.toLong())
@@ -811,6 +932,7 @@ private fun writeCategory(writer: JsonWriter, value: BillBackupCategory) {
 private fun writeTemplate(writer: JsonWriter, value: BillBackupTemplate) {
     writer.beginObject()
     writer.name("id").value(value.id)
+    writer.name("syncId").value(requireNotNull(value.syncId))
     writer.name("name").value(value.name)
     writer.name("type").value(value.type.name)
     writer.name("categoryId").value(value.categoryId.toLong())
@@ -827,6 +949,7 @@ private fun writeTemplate(writer: JsonWriter, value: BillBackupTemplate) {
 private fun writeRecord(writer: JsonWriter, value: BillBackupRecord) {
     writer.beginObject()
     writer.name("id").value(value.id)
+    writer.name("syncId").value(requireNotNull(value.syncId))
     writer.name("type").value(value.type.name)
     writer.name("category").value(value.category.toLong())
     writer.name("amountCents").value(value.amountCents)

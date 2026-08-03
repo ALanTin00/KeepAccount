@@ -5,7 +5,7 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-val appVersionCode = 2
+val appVersionCode = 4
 val appVersionName = "8.8.8"
 
 android {

@@ -8,6 +8,7 @@ import com.example.keepaccount.data.AppDatabase
 import com.example.keepaccount.data.BillRecordEntity
 import com.example.keepaccount.data.BillRepository
 import com.example.keepaccount.data.BillType
+import com.example.keepaccount.data.CategoryRepository
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
@@ -27,12 +28,13 @@ class BillRepositoryInstrumentedTest {
     private val zoneId: ZoneId = ZoneId.systemDefault()
 
     @Before
-    fun setUp() {
+    fun setUp() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
             .build()
         repository = BillRepository(database.billRecordDao())
+        CategoryRepository(database).ensureBuiltIns()
     }
 
     @After

@@ -1,6 +1,8 @@
 package com.example.keepaccount.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -345,6 +347,11 @@ fun SearchActivityContent(
 ) {
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+    val editBillLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) {
+        viewModel.refreshSearchResults()
+    }
     LaunchedEffect(Unit) {
         if (!state.hasSearched) viewModel.search()
     }
@@ -376,7 +383,7 @@ fun SearchActivityContent(
                                 category = state.categories.firstOrNull { it.id == record.category },
                                 showDate = false,
                             ) {
-                                context.startActivity(AddBillActivity.createEditIntent(context, record))
+                                editBillLauncher.launch(AddBillActivity.createEditIntent(context, record))
                             }
                             ToolDivider()
                         }

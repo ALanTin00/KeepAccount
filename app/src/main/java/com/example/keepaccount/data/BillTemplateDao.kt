@@ -2,7 +2,6 @@ package com.example.keepaccount.data
 
 import androidx.room.Dao
 import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
@@ -18,16 +17,19 @@ interface BillTemplateDao {
     @Query("SELECT * FROM bill_templates WHERE id = :id")
     suspend fun getById(id: Long): BillTemplateEntity?
 
+    @Query("SELECT * FROM bill_templates WHERE syncId = :syncId")
+    suspend fun getBySyncId(syncId: String): BillTemplateEntity?
+
     @Query("SELECT COUNT(*) FROM bill_templates WHERE categoryId = :categoryId")
     suspend fun countByCategory(categoryId: Int): Int
 
     @Query("SELECT COALESCE(MAX(sortOrder), -1) + 1 FROM bill_templates")
     suspend fun nextSortOrder(): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert
     suspend fun insert(entity: BillTemplateEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert
     suspend fun insertAll(entities: List<BillTemplateEntity>)
 
     @Update

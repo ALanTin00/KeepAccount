@@ -113,6 +113,7 @@
 
     <string name="add_bill_edit_title">編輯帳單</string>
     <string name="add_bill_invalid_amount">請輸入有效金額</string>
+    <string name="add_bill_record_missing">此帳單已不存在，請返回後重新整理列表</string>
     <string name="note_placeholder">輸入備註內容</string>
 
     <string name="detail_title">帳單詳情</string>

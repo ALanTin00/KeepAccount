@@ -24,6 +24,9 @@ interface BillCategoryDao {
     @Query("SELECT * FROM bill_categories WHERE id = :id")
     suspend fun getById(id: Int): BillCategoryEntity?
 
+    @Query("SELECT * FROM bill_categories WHERE syncId = :syncId")
+    suspend fun getBySyncId(syncId: String): BillCategoryEntity?
+
     @Query("SELECT COUNT(*) FROM bill_categories WHERE type = :type AND isActive = 1")
     suspend fun countActive(type: BillType): Int
 

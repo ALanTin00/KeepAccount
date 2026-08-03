@@ -19,13 +19,6 @@ class CategoryRepository(private val database: AppDatabase) {
 
     suspend fun ensureBuiltIns() = categoryDao.insertAll(defaultCategoryEntities())
 
-    suspend fun restore(entities: List<BillCategoryEntity>) = database.withTransaction {
-        val valid = entities.filter { it.id > 0 && it.name.isNotBlank() }.map {
-            it.copy(iconIndex = it.iconIndex.coerceIn(0, 18))
-        }
-        if (valid.isNotEmpty()) categoryDao.upsertAll(valid)
-        categoryDao.insertAll(defaultCategoryEntities())
-    }
 
     suspend fun create(name: String, type: BillType, iconIndex: Int): CategoryMutationResult =
         database.withTransaction {
@@ -108,18 +101,6 @@ class TemplateRepository(private val database: AppDatabase) {
 
     suspend fun getAll(): List<BillTemplateEntity> = templateDao.getAll()
 
-    suspend fun restore(entities: List<BillTemplateEntity>) = database.withTransaction {
-        val categories = categoryDao.getAll()
-        val activeByType = categories.filter { it.isActive }.groupBy { it.type }
-        val categoryIds = categories.map { it.id }.toSet()
-        val valid = entities.filter { it.id > 0 && it.name.isNotBlank() }.mapNotNull { template ->
-            val categoryId = template.categoryId.takeIf { it in categoryIds }
-                ?: activeByType[template.type]?.firstOrNull()?.id
-                ?: return@mapNotNull null
-            template.copy(categoryId = categoryId, amountCents = template.amountCents?.takeIf { it > 0 })
-        }
-        if (valid.isNotEmpty()) templateDao.insertAll(valid)
-    }
 
     suspend fun save(
         id: Long = 0,
@@ -211,5 +192,6 @@ internal fun defaultCategoryEntities(timestamp: Long = System.currentTimeMillis(
             isBuiltIn = true,
             createdAt = timestamp,
             updatedAt = timestamp,
+            syncId = builtInCategorySyncId(category.id),
         )
     }

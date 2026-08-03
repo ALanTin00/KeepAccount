@@ -10,6 +10,7 @@ import com.example.keepaccount.data.MIGRATION_1_2
 import com.example.keepaccount.data.MIGRATION_2_3
 import com.example.keepaccount.data.MIGRATION_3_4
 import com.example.keepaccount.data.MIGRATION_4_5
+import com.example.keepaccount.data.MIGRATION_5_6
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -26,12 +27,12 @@ class AppDatabaseMigrationInstrumentedTest {
     }
 
     @Test
-    fun migrationFromOneToFive_preservesRecordsAndSeedsCategories() {
+    fun migrationFromOneToSix_preservesRecordsAndSeedsCategories() {
         context.deleteDatabase(TEST_DATABASE)
         createVersionOneDatabase()
 
         val database = Room.databaseBuilder(context, AppDatabase::class.java, TEST_DATABASE)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
             .allowMainThreadQueries()
             .build()
 
@@ -46,7 +47,7 @@ class AppDatabaseMigrationInstrumentedTest {
             assertEquals(1_000L, cursor.getLong(3))
 
             cursor.moveToNext()
-            assertEquals(0, cursor.getInt(0))
+            assertEquals(1, cursor.getInt(0))
             assertEquals(2_300L, cursor.getLong(1))
             assertEquals(2_000L, cursor.getLong(2))
             assertEquals(2_000L, cursor.getLong(3))
@@ -61,12 +62,12 @@ class AppDatabaseMigrationInstrumentedTest {
     }
 
     @Test
-    fun migrationFromThreeToFive_preservesHistoricalCategoryAndSeedsMatchingRow() {
+    fun migrationFromThreeToSix_preservesHistoricalCategoryAndSeedsMatchingRow() {
         context.deleteDatabase(TEST_DATABASE)
         createVersionThreeDatabase()
 
         val database = Room.databaseBuilder(context, AppDatabase::class.java, TEST_DATABASE)
-            .addMigrations(MIGRATION_3_4, MIGRATION_4_5)
+            .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
             .allowMainThreadQueries()
             .build()
 
@@ -91,12 +92,12 @@ class AppDatabaseMigrationInstrumentedTest {
     }
 
     @Test
-    fun migrationFromFourToFive_preservesTemplatesAndAddsDefaultIcon() {
+    fun migrationFromFourToSix_preservesTemplatesAndAddsStableIdentity() {
         context.deleteDatabase(TEST_DATABASE)
         createVersionFourDatabase()
 
         val database = Room.databaseBuilder(context, AppDatabase::class.java, TEST_DATABASE)
-            .addMigrations(MIGRATION_4_5)
+            .addMigrations(MIGRATION_4_5, MIGRATION_5_6)
             .allowMainThreadQueries()
             .build()
 

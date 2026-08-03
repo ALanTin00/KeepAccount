@@ -2,6 +2,7 @@ package com.example.keepaccount.data
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
@@ -15,8 +16,14 @@ interface BillRecordDao {
     @Insert
     suspend fun insertAll(records: List<BillRecordEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAllIgnoring(records: List<BillRecordEntity>): List<Long>
+
     @Update
     suspend fun update(record: BillRecordEntity)
+
+    @Query("SELECT * FROM bill_records WHERE id = :id")
+    suspend fun getById(id: Long): BillRecordEntity?
 
     @Query("DELETE FROM bill_records WHERE id = :id")
     suspend fun deleteById(id: Long)
@@ -35,6 +42,9 @@ interface BillRecordDao {
 
     @Query("SELECT COUNT(*) FROM bill_records")
     suspend fun countAllRecords(): Int
+
+    @Query("SELECT syncId FROM bill_records WHERE syncId IN (:syncIds)")
+    suspend fun getExistingSyncIds(syncIds: List<String>): List<String>
 
     @Query("SELECT * FROM bill_records ORDER BY id ASC LIMIT :limit OFFSET :offset")
     suspend fun getAllRecordsPage(limit: Int, offset: Int): List<BillRecordEntity>
@@ -90,8 +100,18 @@ interface BillRecordDao {
             return ImportRecordsResult(importedCount = 0, skippedDuplicateCount = 0)
         }
 
-        val existingKeys = getAllRecords().map { it.contentKey() }.toMutableSet()
-        val newRecords = records.filter { existingKeys.add(it.contentKey()) }
+        val existingRecords = getAllRecords()
+        val existingKeys = existingRecords.map { it.contentKey() }.toMutableSet()
+        val usedSyncIds = existingRecords.map { it.syncId }.toMutableSet()
+        val newRecords = records
+            .filter { existingKeys.add(it.contentKey()) }
+            .map { record ->
+                var candidate = record
+                while (!usedSyncIds.add(candidate.syncId)) {
+                    candidate = candidate.copy(syncId = newSyncId())
+                }
+                candidate
+            }
         if (newRecords.isNotEmpty()) {
             insertAll(newRecords)
         }

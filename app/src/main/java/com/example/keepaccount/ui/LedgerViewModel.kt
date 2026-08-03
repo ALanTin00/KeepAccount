@@ -378,12 +378,12 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         viewModelScope.launch {
-            val occurredAt = form.date
-                .atTime(LocalTime.now())
-                .atZone(zoneId)
-                .toInstant()
-                .toEpochMilli()
             if (form.editingRecordId == null) {
+                val occurredAt = form.date
+                    .atTime(LocalTime.now())
+                    .atZone(zoneId)
+                    .toInstant()
+                    .toEpochMilli()
                 repository.addRecord(
                     type = form.type,
                     category = form.category,
@@ -392,15 +392,21 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
                     occurredAt = occurredAt,
                 )
             } else {
+                val existing = repository.getRecordById(form.editingRecordId)
+                if (existing == null) {
+                    _uiState.update { state ->
+                        val current = state.addBillState ?: return@update state
+                        state.copy(addBillState = current.copy(errorMessage = localizedString(R.string.add_bill_record_missing)))
+                    }
+                    return@launch
+                }
                 repository.updateRecord(
-                    BillRecordEntity(
-                        id = form.editingRecordId,
+                    existing.copy(
                         type = form.type,
                         category = form.category,
                         amountCents = amountCents,
                         note = form.note,
-                        occurredAt = occurredAt,
-                        createdAt = form.editingCreatedAt,
+                        occurredAt = editedOccurredAt(existing.occurredAt, form.date, zoneId),
                         updatedAt = System.currentTimeMillis(),
                     ),
                 )
@@ -760,6 +766,11 @@ fun List<BillRecordEntity>.categorySummaries(type: BillType): List<CategorySumma
 
 fun BillRecordEntity.localDate(): LocalDate =
     Instant.ofEpochMilli(occurredAt).atZone(ZoneId.systemDefault()).toLocalDate()
+
+internal fun editedOccurredAt(originalOccurredAt: Long, date: LocalDate, zoneId: ZoneId): Long {
+    val originalTime = Instant.ofEpochMilli(originalOccurredAt).atZone(zoneId).toLocalTime()
+    return date.atTime(originalTime).atZone(zoneId).toInstant().toEpochMilli()
+}
 
 fun centsText(cents: Long): String = "¥%.2f".format(cents / 100.0)
 

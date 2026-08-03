@@ -107,6 +107,7 @@
     <string name="ledger_day_income">수입 %1$s</string>
     <string name="add_bill_edit_title">기록 편집</string>
     <string name="add_bill_invalid_amount">올바른 금액을 입력하세요</string>
+    <string name="add_bill_record_missing">이 기록은 더 이상 존재하지 않습니다. 돌아가서 목록을 새로 고침하세요.</string>
     <string name="note_placeholder">메모 입력</string>
     <string name="detail_title">기록 상세</string>
     <string name="detail_type">유형</string>

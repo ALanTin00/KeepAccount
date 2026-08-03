@@ -216,6 +216,7 @@ data class BillBackupCategory(
     val isBuiltIn: Boolean,
     val createdAt: Long,
     val updatedAt: Long,
+    val syncId: String? = null,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id)
@@ -227,6 +228,7 @@ data class BillBackupCategory(
         .put("isBuiltIn", isBuiltIn)
         .put("createdAt", createdAt)
         .put("updatedAt", updatedAt)
+        .put("syncId", syncId ?: JSONObject.NULL)
 
     fun toEntity(): BillCategoryEntity = BillCategoryEntity(
         id = id,
@@ -238,6 +240,7 @@ data class BillBackupCategory(
         isBuiltIn = isBuiltIn,
         createdAt = createdAt,
         updatedAt = updatedAt,
+        syncId = syncId.normalizedSyncId() ?: newSyncId(),
     )
 
     companion object {
@@ -255,6 +258,7 @@ data class BillBackupCategory(
                 isBuiltIn = json.requireBoolean("isBuiltIn"),
                 createdAt = json.requireLong("createdAt", minValue = 1),
                 updatedAt = json.requireLong("updatedAt", minValue = 1),
+                syncId = json.optionalSyncId(),
             )
         }
     }
@@ -271,6 +275,7 @@ data class BillBackupTemplate(
     val createdAt: Long,
     val updatedAt: Long,
     val iconIndex: Int = 0,
+    val syncId: String? = null,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id)
@@ -283,6 +288,7 @@ data class BillBackupTemplate(
         .put("createdAt", createdAt)
         .put("updatedAt", updatedAt)
         .put("iconIndex", iconIndex)
+        .put("syncId", syncId ?: JSONObject.NULL)
 
     fun toEntity(): BillTemplateEntity = BillTemplateEntity(
         id = id,
@@ -295,6 +301,7 @@ data class BillBackupTemplate(
         createdAt = createdAt,
         updatedAt = updatedAt,
         iconIndex = iconIndex,
+        syncId = syncId.normalizedSyncId() ?: newSyncId(),
     )
 
     companion object {
@@ -314,6 +321,7 @@ data class BillBackupTemplate(
                 createdAt = json.requireLong("createdAt", minValue = 1),
                 updatedAt = json.requireLong("updatedAt", minValue = 1),
                 iconIndex = json.optInt("iconIndex", 0).coerceIn(0, 18),
+                syncId = json.optionalSyncId(),
             )
         }
     }
@@ -328,6 +336,7 @@ data class BillBackupRecord(
     val occurredAt: Long,
     val createdAt: Long,
     val updatedAt: Long,
+    val syncId: String? = null,
 ) {
     fun toJson(): JSONObject =
         JSONObject()
@@ -339,6 +348,7 @@ data class BillBackupRecord(
             .put("occurredAt", occurredAt)
             .put("createdAt", createdAt)
             .put("updatedAt", updatedAt)
+            .put("syncId", syncId ?: JSONObject.NULL)
 
     fun toEntity(): BillRecordEntity =
         BillRecordEntity(
@@ -350,6 +360,7 @@ data class BillBackupRecord(
             occurredAt = occurredAt,
             createdAt = createdAt,
             updatedAt = updatedAt,
+            syncId = syncId.normalizedSyncId() ?: newSyncId(),
         )
 
     companion object {
@@ -367,6 +378,7 @@ data class BillBackupRecord(
                 occurredAt = json.requireLong("occurredAt", minValue = 1),
                 createdAt = json.requireLong("createdAt", minValue = 1),
                 updatedAt = json.requireLong("updatedAt", minValue = 1),
+                syncId = json.optionalSyncId(),
             )
         }
     }
@@ -415,6 +427,7 @@ fun BillRecordEntity.toBackupRecord(): BillBackupRecord =
         occurredAt = occurredAt,
         createdAt = createdAt,
         updatedAt = updatedAt,
+        syncId = syncId,
     )
 
 fun BillCategoryEntity.toBackupCategory(): BillBackupCategory = BillBackupCategory(
@@ -427,6 +440,7 @@ fun BillCategoryEntity.toBackupCategory(): BillBackupCategory = BillBackupCatego
     isBuiltIn = isBuiltIn,
     createdAt = createdAt,
     updatedAt = updatedAt,
+    syncId = syncId,
 )
 
 fun BillTemplateEntity.toBackupTemplate(): BillBackupTemplate = BillBackupTemplate(
@@ -440,6 +454,7 @@ fun BillTemplateEntity.toBackupTemplate(): BillBackupTemplate = BillBackupTempla
     createdAt = createdAt,
     updatedAt = updatedAt,
     iconIndex = iconIndex,
+    syncId = syncId,
 )
 
 private fun JSONObject.requireString(name: String): String {
@@ -481,6 +496,12 @@ private fun JSONObject.requireArray(name: String): JSONArray {
 private fun JSONObject.requireBoolean(name: String): Boolean {
     if (!has(name)) throw BackupException(BackupStrings.missingField(name))
     return getBoolean(name)
+}
+
+private fun JSONObject.optionalSyncId(): String? {
+    if (!has("syncId") || isNull("syncId")) return null
+    return getString("syncId").normalizedSyncId()
+        ?: throw BackupException(BackupStrings.invalidField("syncId"))
 }
 
 private fun <T> JSONArray.toObjects(parser: (JSONObject, Int) -> T): List<T> =

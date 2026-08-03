@@ -43,7 +43,7 @@ class ReliableBackupServiceInstrumentedTest {
     }
 
     @Test
-    fun version4EmptyRoundTrip_isVerifiedAndRestoresNoBills() = runBlocking {
+    fun version5EmptyRoundTrip_isVerifiedAndRestoresNoBills() = runBlocking {
         val exported = service.export()
 
         assertEquals(0, exported.recordCount)
@@ -61,7 +61,7 @@ class ReliableBackupServiceInstrumentedTest {
     }
 
     @Test
-    fun version4RoundTrip_preservesCategoriesTemplatesIconsAndBillFields() = runBlocking {
+    fun version5RoundTrip_preservesCategoriesTemplatesIconsAndBillFields() = runBlocking {
         val source = seedNormalBackupData()
         val exported = service.export()
 
@@ -78,7 +78,10 @@ class ReliableBackupServiceInstrumentedTest {
         assertEquals(0, restored.skippedDuplicateCount)
         assertTrue(restored.integrityVerified)
         assertEquals(source.records.recordFields(), database.billRecordDao().getAllRecords().recordFields())
-        assertEquals(source.templates, database.billTemplateDao().getAll())
+        assertEquals(
+            source.templates.map { it.copy(id = 0) },
+            database.billTemplateDao().getAll().map { it.copy(id = 0) },
+        )
         val restoredCategories = database.billCategoryDao().getAll().associateBy { it.id }
         source.categories.forEach { expected -> assertEquals(expected, restoredCategories[expected.id]) }
     }
@@ -281,6 +284,147 @@ class ReliableBackupServiceInstrumentedTest {
         assertEquals(LARGE_RECORD_COUNT, database.billRecordDao().countAllRecords())
     }
 
+    @Test
+    fun version5Import_remapsCollidingIdsWithoutChangingLocalReferences() = runBlocking {
+        val sourceDatabase = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            sourceDatabase.billCategoryDao().insertAll(defaultCategoryEntities(BASE_TIME))
+            sourceDatabase.billCategoryDao().insert(
+                BillCategoryEntity(
+                    id = COLLIDING_CATEGORY_ID,
+                    name = "Bath",
+                    type = BillType.EXPENSE,
+                    iconIndex = 3,
+                    sortOrder = 20,
+                    createdAt = BASE_TIME,
+                    updatedAt = BASE_TIME,
+                    syncId = SOURCE_CATEGORY_SYNC_ID,
+                ),
+            )
+            sourceDatabase.billTemplateDao().insert(
+                BillTemplateEntity(
+                    id = COLLIDING_TEMPLATE_ID,
+                    name = "Bath template",
+                    type = BillType.EXPENSE,
+                    categoryId = COLLIDING_CATEGORY_ID,
+                    amountCents = 2_000,
+                    note = "source",
+                    sortOrder = 0,
+                    createdAt = BASE_TIME,
+                    updatedAt = BASE_TIME,
+                    syncId = SOURCE_TEMPLATE_SYNC_ID,
+                ),
+            )
+            sourceDatabase.billRecordDao().insert(
+                BillRecordEntity(
+                    type = BillType.EXPENSE,
+                    category = COLLIDING_CATEGORY_ID,
+                    amountCents = 2_000,
+                    note = "source bill",
+                    occurredAt = BASE_TIME,
+                    createdAt = BASE_TIME,
+                    updatedAt = BASE_TIME,
+                    syncId = SOURCE_RECORD_SYNC_ID,
+                ),
+            )
+            ReliableBackupService(context, sourceDatabase, backupManager).export()
+        } finally {
+            sourceDatabase.close()
+        }
+
+        database.billCategoryDao().insertAll(defaultCategoryEntities(BASE_TIME + 1))
+        database.billCategoryDao().insert(
+            BillCategoryEntity(
+                id = COLLIDING_CATEGORY_ID,
+                name = "Car wash",
+                type = BillType.EXPENSE,
+                iconIndex = 4,
+                sortOrder = 21,
+                createdAt = BASE_TIME + 1,
+                updatedAt = BASE_TIME + 1,
+                syncId = LOCAL_CATEGORY_SYNC_ID,
+            ),
+        )
+        database.billTemplateDao().insert(
+            BillTemplateEntity(
+                id = COLLIDING_TEMPLATE_ID,
+                name = "Local template",
+                type = BillType.EXPENSE,
+                categoryId = COLLIDING_CATEGORY_ID,
+                amountCents = 3_000,
+                note = "local",
+                sortOrder = 0,
+                createdAt = BASE_TIME + 1,
+                updatedAt = BASE_TIME + 1,
+                syncId = LOCAL_TEMPLATE_SYNC_ID,
+            ),
+        )
+        database.billRecordDao().insert(
+            BillRecordEntity(
+                type = BillType.EXPENSE,
+                category = COLLIDING_CATEGORY_ID,
+                amountCents = 3_000,
+                note = "local bill",
+                occurredAt = BASE_TIME + 1,
+                createdAt = BASE_TIME + 1,
+                updatedAt = BASE_TIME + 1,
+                syncId = LOCAL_RECORD_SYNC_ID,
+            ),
+        )
+
+        val result = service.restore()
+
+        assertEquals(1, result.importedCount)
+        assertEquals("Car wash", database.billCategoryDao().getById(COLLIDING_CATEGORY_ID)?.name)
+        val importedCategory = requireNotNull(database.billCategoryDao().getBySyncId(SOURCE_CATEGORY_SYNC_ID))
+        assertNotEquals(COLLIDING_CATEGORY_ID, importedCategory.id)
+        val records = database.billRecordDao().getAllRecords().associateBy { it.syncId }
+        assertEquals(COLLIDING_CATEGORY_ID, records.getValue(LOCAL_RECORD_SYNC_ID).category)
+        assertEquals(importedCategory.id, records.getValue(SOURCE_RECORD_SYNC_ID).category)
+        assertEquals("Local template", database.billTemplateDao().getById(COLLIDING_TEMPLATE_ID)?.name)
+        val importedTemplate = requireNotNull(database.billTemplateDao().getBySyncId(SOURCE_TEMPLATE_SYNC_ID))
+        assertNotEquals(COLLIDING_TEMPLATE_ID, importedTemplate.id)
+        assertEquals(importedCategory.id, importedTemplate.categoryId)
+    }
+
+    @Test
+    fun version5Import_preservesIdenticalBillsWithDifferentStableIds() = runBlocking {
+        val sourceDatabase = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            sourceDatabase.billCategoryDao().insertAll(defaultCategoryEntities(BASE_TIME))
+            val first = BillRecordEntity(
+                type = BillType.EXPENSE,
+                category = 1,
+                amountCents = 1_888,
+                note = "same content",
+                occurredAt = BASE_TIME,
+                createdAt = BASE_TIME,
+                updatedAt = BASE_TIME,
+                syncId = "record-identical-1",
+            )
+            sourceDatabase.billRecordDao().insertAll(
+                listOf(first, first.copy(id = 0, syncId = "record-identical-2")),
+            )
+            ReliableBackupService(context, sourceDatabase, backupManager).export()
+        } finally {
+            sourceDatabase.close()
+        }
+        database.billCategoryDao().insertAll(defaultCategoryEntities(BASE_TIME + 1))
+
+        val firstRestore = service.restore()
+        val secondRestore = service.restore()
+
+        assertEquals(2, firstRestore.importedCount)
+        assertEquals(0, firstRestore.skippedDuplicateCount)
+        assertEquals(0, secondRestore.importedCount)
+        assertEquals(2, secondRestore.skippedDuplicateCount)
+        assertEquals(2, database.billRecordDao().countAllRecords())
+    }
+
     private suspend fun seedNormalBackupData(): DatabaseSnapshot {
         val categories = defaultCategoryEntities(BASE_TIME) + BillCategoryEntity(
             id = 200,
@@ -368,6 +512,7 @@ class ReliableBackupServiceInstrumentedTest {
                 occurredAt = record.occurredAt,
                 createdAt = record.createdAt,
                 updatedAt = record.updatedAt,
+                syncId = record.syncId,
             )
         }.sortedWith(compareBy<RecordFields> { it.occurredAt }.thenBy { it.amountCents })
 
@@ -385,10 +530,19 @@ class ReliableBackupServiceInstrumentedTest {
         val occurredAt: Long,
         val createdAt: Long,
         val updatedAt: Long,
+        val syncId: String,
     )
 
     private companion object {
         const val BASE_TIME = 1_700_000_000_000L
         const val LARGE_RECORD_COUNT = 20_000
+        const val COLLIDING_CATEGORY_ID = 200
+        const val COLLIDING_TEMPLATE_ID = 1L
+        const val SOURCE_CATEGORY_SYNC_ID = "source-category-bath"
+        const val LOCAL_CATEGORY_SYNC_ID = "local-category-car-wash"
+        const val SOURCE_TEMPLATE_SYNC_ID = "source-template-bath"
+        const val LOCAL_TEMPLATE_SYNC_ID = "local-template"
+        const val SOURCE_RECORD_SYNC_ID = "source-record-bath"
+        const val LOCAL_RECORD_SYNC_ID = "local-record-car-wash"
     }
 }

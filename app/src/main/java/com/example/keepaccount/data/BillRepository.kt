@@ -21,6 +21,9 @@ class BillRepository(
     suspend fun getAllRecords(): List<BillRecordEntity> =
         dao.getAllRecords()
 
+    suspend fun getRecordById(id: Long): BillRecordEntity? =
+        dao.getById(id)
+
     suspend fun getRecordsPageForMonth(
         startMillis: Long,
         endMillis: Long,

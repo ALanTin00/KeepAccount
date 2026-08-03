@@ -107,6 +107,7 @@
     <string name="ledger_day_income">Income %1$s</string>
     <string name="add_bill_edit_title">Edit Bill</string>
     <string name="add_bill_invalid_amount">Enter a valid amount</string>
+    <string name="add_bill_record_missing">This bill no longer exists. Go back and refresh the list.</string>
     <string name="note_placeholder">Enter note</string>
     <string name="detail_title">Bill Details</string>
     <string name="detail_type">Type</string>
