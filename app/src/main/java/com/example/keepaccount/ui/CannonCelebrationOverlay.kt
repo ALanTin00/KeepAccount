@@ -68,6 +68,9 @@ internal fun CannonCelebrationOverlay(
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     elapsed = target
                 }
+                val impactTarget = (CANNON_DURATION_MILLIS * GUNDAM_IMPACT_TIME).toLong()
+                delay((impactTarget - elapsed).coerceAtLeast(0L))
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             }
             progress.animateTo(
                 targetValue = 1f,
@@ -124,22 +127,55 @@ private fun GundamRelief(
     val idlePitch = cos(idlePhase) * 1.1f * turn
     val hover = sin(idlePhase) * 4.5f * turn
     val eyeBreath = (sin(remainingTimeline * PI.toFloat() * 3f - PI.toFloat() / 2f) + 1f) / 2f
-    val eyePower = smoothStep(0.28f, 0.58f, reveal) *
+    val impact = activationPulse(remainingTimeline, GUNDAM_IMPACT_PROGRESS, 0.13f)
+    val breathingEyePower = smoothStep(0.28f, 0.58f, reveal) *
         (0.12f + 0.88f * smoothStep(0f, 1f, eyeBreath))
+    val eyePower = maxOf(breathingEyePower, impact)
+    val shake = sin(remainingTimeline * PI.toFloat() * 58f) * impact
 
     Box(
         modifier = modifier.graphicsLayer {
             alpha = revealAlpha
             scaleX = entranceScale
             scaleY = entranceScale
-            rotationY = yaw + idleYaw
+            rotationY = yaw + idleYaw + shake * 1.2f
             rotationX = pitch + idlePitch
-            rotationZ = -2.2f * (1f - turn)
-            translationY = (1f - turn) * 54f + hover
+            rotationZ = -2.2f * (1f - turn) + shake * 0.7f
+            translationX = shake * 10f
+            translationY = (1f - turn) * 54f + hover + cos(remainingTimeline * PI.toFloat() * 46f) * impact * 5f
             cameraDistance = 14f * density
             transformOrigin = TransformOrigin.Center
         },
     ) {
+        val glitchStrength = (1f - smoothStep(0.02f, 0.20f, remainingTimeline)) * 0.34f
+        if (glitchStrength > 0f) {
+            val glitchJitter = sin(remainingTimeline * PI.toFloat() * 34f) * 9f
+            Image(
+                painter = painter,
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(GUNDAM_GLITCH_CYAN, BlendMode.SrcIn),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = glitchStrength
+                        translationX = 7f + abs(glitchJitter)
+                        translationY = glitchJitter * 0.24f
+                    },
+            )
+            Image(
+                painter = painter,
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(GUNDAM_GLITCH_RED, BlendMode.SrcIn),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = glitchStrength * 0.82f
+                        translationX = -7f - abs(glitchJitter)
+                        translationY = -glitchJitter * 0.18f
+                    },
+            )
+        }
+
         repeat(GUNDAM_RELIEF_LAYERS) { layerIndex ->
             val depth = (GUNDAM_RELIEF_LAYERS - layerIndex).toFloat()
             Image(
@@ -197,11 +233,206 @@ private fun GundamRelief(
                 },
         )
 
+        GundamActivationEffects(
+            progress = remainingTimeline,
+            modifier = Modifier.fillMaxSize(),
+        )
+
         GundamEyeGlow(
             power = eyePower,
             modifier = Modifier.fillMaxSize(),
         )
     }
+}
+
+@Composable
+private fun GundamActivationEffects(
+    progress: Float,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier) {
+        val energyProgress = smoothStep(0.12f, 0.34f, progress)
+        val energyAlpha = energyProgress * (1f - smoothStep(0.43f, 0.56f, progress))
+        val sensorCenter = gundamOffset(339f, 258f)
+        val leftRoute = listOf(
+            sensorCenter,
+            gundamOffset(339f, 287f),
+            gundamOffset(319f, 307f),
+            gundamOffset(289f, 318f),
+            gundamOffset(256f, 318f),
+        )
+        val rightRoute = listOf(
+            sensorCenter,
+            gundamOffset(339f, 287f),
+            gundamOffset(359f, 307f),
+            gundamOffset(389f, 318f),
+            gundamOffset(420f, 318f),
+        )
+        if (energyAlpha > 0f) {
+            drawEnergyRoute(leftRoute, energyProgress, energyAlpha)
+            drawEnergyRoute(rightRoute, energyProgress, energyAlpha)
+        }
+
+        val scan = smoothStep(0.27f, 0.45f, progress)
+        val scanAlpha = smoothStep(0.25f, 0.30f, progress) *
+            (1f - smoothStep(0.46f, 0.55f, progress))
+        if (scanAlpha > 0f) {
+            val eyeLineY = size.height * 318f / GUNDAM_FACE_HEIGHT
+            val centerX = size.width * 0.5f
+            val leftX = lerp(centerX, size.width * 0.27f, scan)
+            val rightX = lerp(centerX, size.width * 0.73f, scan)
+            drawLine(
+                color = GUNDAM_EYE_GLOW.copy(alpha = scanAlpha * 0.22f),
+                start = Offset(leftX, eyeLineY),
+                end = Offset(rightX, eyeLineY),
+                strokeWidth = size.minDimension * 0.035f,
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = Color.White.copy(alpha = scanAlpha * 0.92f),
+                start = Offset(leftX, eyeLineY),
+                end = Offset(rightX, eyeLineY),
+                strokeWidth = size.minDimension * 0.0042f,
+                cap = StrokeCap.Round,
+            )
+            drawCircle(GUNDAM_EYE_GLOW.copy(alpha = scanAlpha), size.minDimension * 0.012f, Offset(leftX, eyeLineY))
+            drawCircle(GUNDAM_EYE_GLOW.copy(alpha = scanAlpha), size.minDimension * 0.012f, Offset(rightX, eyeLineY))
+        }
+
+        val shock = ((progress - GUNDAM_IMPACT_PROGRESS) / 0.23f).coerceIn(0f, 1f)
+        if (progress >= GUNDAM_IMPACT_PROGRESS && shock < 1f) {
+            val easedShock = 1f - (1f - shock).pow(2)
+            val center = Offset(size.width / 2f, size.height * 0.51f)
+            repeat(2) { ringIndex ->
+                val delayed = (shock - ringIndex * 0.16f).coerceIn(0f, 1f)
+                if (delayed > 0f) {
+                    drawCircle(
+                        color = GUNDAM_EYE_GLOW.copy(alpha = (1f - delayed) * (0.72f - ringIndex * 0.18f)),
+                        radius = size.minDimension * (0.10f + delayed * (0.47f + ringIndex * 0.08f)),
+                        center = center,
+                        style = Stroke(width = size.minDimension * (0.008f - ringIndex * 0.002f)),
+                    )
+                }
+            }
+            repeat(12) { index ->
+                val angle = index * (PI.toFloat() * 2f / 12f)
+                val startRadius = size.minDimension * (0.16f + easedShock * 0.08f)
+                val endRadius = startRadius + size.minDimension * 0.16f * (1f - shock)
+                drawLine(
+                    color = if (index % 2 == 0) {
+                        GUNDAM_EYE_GLOW.copy(alpha = (1f - shock) * 0.76f)
+                    } else {
+                        GUNDAM_FIN_GLOW.copy(alpha = (1f - shock) * 0.70f)
+                    },
+                    start = Offset(center.x + cos(angle) * startRadius, center.y + sin(angle) * startRadius),
+                    end = Offset(center.x + cos(angle) * endRadius, center.y + sin(angle) * endRadius),
+                    strokeWidth = size.minDimension * 0.004f,
+                    cap = StrokeCap.Round,
+                )
+            }
+        }
+
+        val finGlint = activationPulse(progress, 0.63f, 0.22f)
+        if (finGlint > 0f) {
+            drawFinGlint(gundamOffset(158f, 113f), finGlint)
+            drawFinGlint(gundamOffset(517f, 113f), finGlint * 0.92f)
+        }
+
+        repeat(GUNDAM_ENERGY_PARTICLES) { index ->
+            val start = 0.52f + index * 0.018f
+            val local = ((progress - start) / 0.43f).coerceIn(0f, 1f)
+            if (progress >= start && local < 1f) {
+                val seed = (index * 0.6180339f) % 1f
+                val baseX = size.width * (0.18f + seed * 0.64f)
+                val drift = sin(index * 2.31f + local * PI.toFloat() * 2f) * size.width * 0.025f
+                val point = Offset(
+                    x = baseX + drift,
+                    y = size.height * (0.82f - local * 0.62f),
+                )
+                val alpha = sin(local * PI.toFloat()).coerceAtLeast(0f)
+                val color = if (index % 3 == 0) GUNDAM_FIN_GLOW else GUNDAM_EYE_GLOW
+                drawLine(
+                    color = color.copy(alpha = alpha * 0.38f),
+                    start = Offset(point.x, point.y + size.minDimension * 0.035f),
+                    end = point,
+                    strokeWidth = size.minDimension * 0.004f,
+                    cap = StrokeCap.Round,
+                )
+                drawCircle(
+                    color = color.copy(alpha = alpha * 0.90f),
+                    radius = size.minDimension * (0.004f + index % 3 * 0.0015f),
+                    center = point,
+                )
+            }
+        }
+    }
+}
+
+private fun DrawScope.gundamOffset(x: Float, y: Float): Offset = Offset(
+    x = size.width * x / GUNDAM_FACE_WIDTH,
+    y = size.height * y / GUNDAM_FACE_HEIGHT,
+)
+
+private fun DrawScope.drawEnergyRoute(
+    points: List<Offset>,
+    progress: Float,
+    alpha: Float,
+) {
+    val segmentPosition = progress.coerceIn(0f, 1f) * points.lastIndex
+    repeat(points.lastIndex) { index ->
+        val part = (segmentPosition - index).coerceIn(0f, 1f)
+        if (part > 0f) {
+            val start = points[index]
+            val target = points[index + 1]
+            val end = Offset(
+                x = lerp(start.x, target.x, part),
+                y = lerp(start.y, target.y, part),
+            )
+            drawLine(
+                color = GUNDAM_EYE_GLOW.copy(alpha = alpha * 0.18f),
+                start = start,
+                end = end,
+                strokeWidth = size.minDimension * 0.020f,
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = Color.White.copy(alpha = alpha * 0.88f),
+                start = start,
+                end = end,
+                strokeWidth = size.minDimension * 0.0038f,
+                cap = StrokeCap.Round,
+            )
+        }
+    }
+    val activeSegment = segmentPosition.toInt().coerceAtMost(points.lastIndex - 1)
+    val activeProgress = (segmentPosition - activeSegment).coerceIn(0f, 1f)
+    val head = Offset(
+        x = lerp(points[activeSegment].x, points[activeSegment + 1].x, activeProgress),
+        y = lerp(points[activeSegment].y, points[activeSegment + 1].y, activeProgress),
+    )
+    drawCircle(GUNDAM_EYE_GLOW.copy(alpha = alpha * 0.34f), size.minDimension * 0.020f, head)
+    drawCircle(Color.White.copy(alpha = alpha), size.minDimension * 0.006f, head)
+}
+
+private fun DrawScope.drawFinGlint(center: Offset, power: Float) {
+    val longRadius = size.minDimension * 0.065f * power
+    val shortRadius = size.minDimension * 0.028f * power
+    drawLine(
+        color = GUNDAM_FIN_GLOW.copy(alpha = power),
+        start = Offset(center.x - longRadius, center.y),
+        end = Offset(center.x + longRadius, center.y),
+        strokeWidth = size.minDimension * 0.004f,
+        cap = StrokeCap.Round,
+    )
+    drawLine(
+        color = Color.White.copy(alpha = power),
+        start = Offset(center.x, center.y - longRadius),
+        end = Offset(center.x, center.y + longRadius),
+        strokeWidth = size.minDimension * 0.004f,
+        cap = StrokeCap.Round,
+    )
+    drawCircle(GUNDAM_FIN_GLOW.copy(alpha = power * 0.28f), shortRadius, center)
+    drawCircle(Color.White.copy(alpha = power), size.minDimension * 0.006f, center)
 }
 
 @Composable
@@ -611,6 +842,15 @@ private fun createCannonScene(random: Random): CannonScene {
     return CannonScene(particles = particles)
 }
 
+private fun activationPulse(progress: Float, center: Float, duration: Float): Float {
+    val local = ((progress - center + duration / 2f) / duration).coerceIn(0f, 1f)
+    return if (progress < center - duration / 2f || progress > center + duration / 2f) {
+        0f
+    } else {
+        sin(local * PI.toFloat())
+    }
+}
+
 private fun shotPulse(progress: Float, shotTime: Float): Float {
     val local = ((progress - shotTime) / RECOIL_DURATION).coerceIn(0f, 1f)
     return if (progress < shotTime || local >= 1f) 0f else sin(local * PI.toFloat())
@@ -647,26 +887,32 @@ private data class CannonParticle(
 )
 
 private val CANNON_ROW_Y = floatArrayOf(0.22f, 0.37f, 0.63f, 0.78f)
-private val CANNON_SHOT_TIMES = floatArrayOf(0.23f, 0.405f)
+private val CANNON_SHOT_TIMES = floatArrayOf(0.193f, 0.34f)
 private const val CANNON_COUNT = 8
 private const val PARTICLES_PER_SHOT = 18
-private const val CANNON_DURATION_MILLIS = 5_200
-private const val CANNON_ENTER_END = 0.148f
-private const val CANNON_EXIT_START = 0.50f
-private const val CANNON_EXIT_END = 0.64f
-private const val RECOIL_DURATION = 0.083f
-private const val FLASH_DURATION = 0.048f
-private const val SMOKE_DURATION = 0.129f
-private const val PARTICLE_DURATION = 0.222f
-private const val SUCCESS_START = 0.6154f
-private const val SUCCESS_END = 0.80f
+private const val CANNON_DURATION_MILLIS = 6_200
+private const val CANNON_ENTER_END = 0.124f
+private const val CANNON_EXIT_START = 0.419f
+private const val CANNON_EXIT_END = 0.537f
+private const val RECOIL_DURATION = 0.070f
+private const val FLASH_DURATION = 0.040f
+private const val SMOKE_DURATION = 0.108f
+private const val PARTICLE_DURATION = 0.186f
+private const val SUCCESS_START = 0.5161f
+private const val SUCCESS_END = 0.7516f
 private const val GUNDAM_FACE_WIDTH = 675f
 private const val GUNDAM_FACE_HEIGHT = 598f
 private const val GUNDAM_FACE_ASPECT_RATIO = GUNDAM_FACE_WIDTH / GUNDAM_FACE_HEIGHT
 private const val GUNDAM_RELIEF_LAYERS = 5
 private const val GUNDAM_EYE_STROKE_SCALE = 0.006f
 private const val GUNDAM_SENSOR_STROKE_SCALE = 0.0048f
+private const val GUNDAM_IMPACT_PROGRESS = 0.44f
+private const val GUNDAM_IMPACT_TIME = SUCCESS_START + (1f - SUCCESS_START) * GUNDAM_IMPACT_PROGRESS
+private const val GUNDAM_ENERGY_PARTICLES = 16
 private const val GUNDAM_BACK_C1 = 1.70158f
 private const val GUNDAM_BACK_C3 = GUNDAM_BACK_C1 + 1f
 private val GUNDAM_DEPTH_COLOR = Color(0xFF111923)
 private val GUNDAM_EYE_GLOW = Color(0xFF5CFF9A)
+private val GUNDAM_FIN_GLOW = Color(0xFFFFD45C)
+private val GUNDAM_GLITCH_CYAN = Color(0xFF27D9FF)
+private val GUNDAM_GLITCH_RED = Color(0xFFFF345F)
