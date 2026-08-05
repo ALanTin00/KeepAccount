@@ -14,17 +14,28 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import com.example.keepaccount.R
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.pow
@@ -82,22 +93,186 @@ internal fun CannonCelebrationOverlay(
             drawCannonScene(progress.value, scene)
         }
         if (successProgress > 0f) {
-            Image(
-                painter = painterResource(R.drawable.gundam_face),
-                contentDescription = null,
+            GundamRelief(
+                revealProgress = successProgress,
+                timelineProgress = progress.value,
                 modifier = Modifier
-                    .fillMaxWidth(0.58f)
-                    .aspectRatio(GUNDAM_FACE_ASPECT_RATIO)
-                    .graphicsLayer {
-                        alpha = successProgress
-                        val scale = 0.72f + successProgress * 0.28f
-                        scaleX = scale
-                        scaleY = scale
-                        translationY = (1f - successProgress) * 44f
-                    },
+                    .fillMaxWidth(0.62f)
+                    .aspectRatio(GUNDAM_FACE_ASPECT_RATIO),
             )
         }
     }
+}
+
+@Composable
+private fun GundamRelief(
+    revealProgress: Float,
+    timelineProgress: Float,
+    modifier: Modifier = Modifier,
+) {
+    val painter = painterResource(R.drawable.gundam_face)
+    val density = LocalDensity.current.density
+    val reveal = revealProgress.coerceIn(0f, 1f)
+    val turn = 1f - (1f - reveal).pow(3)
+    val entranceScale = 0.64f + 0.36f * easeOutBack(reveal)
+    val yaw = -48f * (1f - turn) + sin(reveal * PI.toFloat()) * 4f
+    val pitch = 9f * (1f - turn)
+    val revealAlpha = smoothStep(0f, 0.18f, reveal)
+    val remainingTimeline = ((timelineProgress - SUCCESS_START) / (1f - SUCCESS_START)).coerceIn(0f, 1f)
+    val idleTilt = sin(remainingTimeline * PI.toFloat() * 2f) * 1.4f * turn
+    val eyePower = smoothStep(0.34f, 0.72f, reveal) *
+        (0.74f + 0.26f * sin(reveal * PI.toFloat() * 3f).pow(2))
+
+    Box(
+        modifier = modifier.graphicsLayer {
+            alpha = revealAlpha
+            scaleX = entranceScale
+            scaleY = entranceScale
+            rotationY = yaw + idleTilt
+            rotationX = pitch
+            rotationZ = -2.2f * (1f - turn)
+            translationY = (1f - turn) * 54f
+            cameraDistance = 14f * density
+            transformOrigin = TransformOrigin.Center
+        },
+    ) {
+        repeat(GUNDAM_RELIEF_LAYERS) { layerIndex ->
+            val depth = (GUNDAM_RELIEF_LAYERS - layerIndex).toFloat()
+            Image(
+                painter = painter,
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(GUNDAM_DEPTH_COLOR, BlendMode.SrcIn),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = (0.18f + depth * 0.055f) * revealAlpha
+                        translationX = depth * (1.25f + abs(yaw) * 0.055f)
+                        translationY = depth * 1.45f
+                        scaleX = 1f + depth * 0.0015f
+                        scaleY = 1f + depth * 0.0015f
+                    },
+            )
+        }
+
+        Image(
+            painter = painter,
+            contentDescription = null,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
+                .drawWithContent {
+                    drawContent()
+                    val sideShade = (0.08f + abs(yaw) / 48f * 0.20f) * revealAlpha
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            0f to Color.Black.copy(alpha = sideShade),
+                            0.42f to Color.Transparent,
+                            1f to Color.White.copy(alpha = sideShade * 0.22f),
+                        ),
+                        blendMode = BlendMode.SrcAtop,
+                    )
+
+                    val shineCenter = size.width * (-0.18f + reveal * 1.36f)
+                    val shineWidth = size.width * 0.19f
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.White.copy(alpha = 0.04f * revealAlpha),
+                                Color.White.copy(alpha = 0.30f * revealAlpha),
+                                Color.White.copy(alpha = 0.04f * revealAlpha),
+                                Color.Transparent,
+                            ),
+                            startX = shineCenter - shineWidth,
+                            endX = shineCenter + shineWidth,
+                        ),
+                        blendMode = BlendMode.SrcAtop,
+                    )
+                },
+        )
+
+        GundamEyeGlow(
+            power = eyePower,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+@Composable
+private fun GundamEyeGlow(
+    power: Float,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier) {
+        val leftEye = gundamPath(
+            225f to 297f,
+            289f to 316f,
+            288f to 329f,
+            256f to 337f,
+            226f to 323f,
+        )
+        val rightEye = gundamPath(
+            446f to 297f,
+            384f to 316f,
+            385f to 330f,
+            416f to 337f,
+            446f to 323f,
+        )
+        val sensor = gundamPath(
+            334f to 237f,
+            344f to 237f,
+            344f to 279f,
+            334f to 279f,
+        )
+
+        drawGlowPath(leftEye, power, GUNDAM_EYE_STROKE_SCALE)
+        drawGlowPath(rightEye, power, GUNDAM_EYE_STROKE_SCALE)
+        drawGlowPath(sensor, power * 0.88f, GUNDAM_SENSOR_STROKE_SCALE)
+    }
+}
+
+private fun DrawScope.gundamPath(vararg points: Pair<Float, Float>): Path {
+    val targetWidth = size.width
+    val targetHeight = size.height
+    return Path().apply {
+        points.forEachIndexed { index, (x, y) ->
+            val pointX = targetWidth * x / GUNDAM_FACE_WIDTH
+            val pointY = targetHeight * y / GUNDAM_FACE_HEIGHT
+            if (index == 0) moveTo(pointX, pointY) else lineTo(pointX, pointY)
+        }
+        close()
+    }
+}
+
+private fun DrawScope.drawGlowPath(
+    path: Path,
+    power: Float,
+    strokeScale: Float,
+) {
+    if (power <= 0f) return
+    val stroke = size.minDimension * strokeScale
+    drawPath(
+        path = path,
+        color = GUNDAM_EYE_GLOW.copy(alpha = 0.12f * power),
+        style = Stroke(width = stroke * 3.6f, cap = StrokeCap.Round),
+    )
+    drawPath(
+        path = path,
+        color = GUNDAM_EYE_GLOW.copy(alpha = 0.26f * power),
+        style = Stroke(width = stroke * 2f, cap = StrokeCap.Round),
+    )
+    drawPath(
+        path = path,
+        color = GUNDAM_EYE_GLOW.copy(alpha = 0.40f * power),
+        style = Fill,
+    )
+    drawPath(
+        path = path,
+        color = Color.White.copy(alpha = 0.72f * power),
+        style = Stroke(width = stroke * 0.34f, cap = StrokeCap.Round),
+    )
 }
 
 private fun DrawScope.drawCannonScene(progress: Float, scene: CannonScene) {
@@ -444,6 +619,11 @@ private fun smoothStep(start: Float, end: Float, value: Float): Float {
 
 private fun lerp(start: Float, end: Float, progress: Float): Float = start + (end - start) * progress
 
+private fun easeOutBack(progress: Float): Float {
+    val shifted = progress.coerceIn(0f, 1f) - 1f
+    return 1f + GUNDAM_BACK_C3 * shifted.pow(3) + GUNDAM_BACK_C1 * shifted.pow(2)
+}
+
 private data class CannonScene(
     val particles: List<CannonParticle>,
 )
@@ -471,4 +651,13 @@ private const val SMOKE_DURATION = 0.14f
 private const val PARTICLE_DURATION = 0.24f
 private const val SUCCESS_START = 0.79f
 private const val SUCCESS_END = 0.89f
-private const val GUNDAM_FACE_ASPECT_RATIO = 675f / 598f
+private const val GUNDAM_FACE_WIDTH = 675f
+private const val GUNDAM_FACE_HEIGHT = 598f
+private const val GUNDAM_FACE_ASPECT_RATIO = GUNDAM_FACE_WIDTH / GUNDAM_FACE_HEIGHT
+private const val GUNDAM_RELIEF_LAYERS = 5
+private const val GUNDAM_EYE_STROKE_SCALE = 0.006f
+private const val GUNDAM_SENSOR_STROKE_SCALE = 0.0048f
+private const val GUNDAM_BACK_C1 = 1.70158f
+private const val GUNDAM_BACK_C3 = GUNDAM_BACK_C1 + 1f
+private val GUNDAM_DEPTH_COLOR = Color(0xFF111923)
+private val GUNDAM_EYE_GLOW = Color(0xFF5CFF9A)
