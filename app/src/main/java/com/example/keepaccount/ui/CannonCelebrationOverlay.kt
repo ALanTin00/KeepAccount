@@ -1,0 +1,474 @@
+package com.example.keepaccount.ui
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
+import com.example.keepaccount.R
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.random.Random
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun CannonCelebrationOverlay(
+    trigger: Int,
+    onFinished: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val progress = remember(trigger) { Animatable(0f) }
+    val haptics = LocalHapticFeedback.current
+    val scene = remember(trigger) {
+        createCannonScene(Random(System.nanoTime() xor trigger.toLong()))
+    }
+    val successProgress = smoothStep(SUCCESS_START, SUCCESS_END, progress.value)
+
+    LaunchedEffect(trigger) {
+        coroutineScope {
+            launch {
+                var elapsed = 0L
+                CANNON_SHOT_TIMES.forEach { shotTime ->
+                    val target = (CANNON_DURATION_MILLIS * shotTime).toLong()
+                    delay(target - elapsed)
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    elapsed = target
+                }
+            }
+            progress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(CANNON_DURATION_MILLIS, easing = LinearEasing),
+            )
+        }
+        onFinished(trigger)
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .pointerInput(trigger) {
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent().changes.forEach { it.consume() }
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawCannonScene(progress.value, scene)
+        }
+        if (successProgress > 0f) {
+            Image(
+                painter = painterResource(R.drawable.gundam_face),
+                contentDescription = null,
+                modifier = Modifier
+                    .fillMaxWidth(0.58f)
+                    .aspectRatio(GUNDAM_FACE_ASPECT_RATIO)
+                    .graphicsLayer {
+                        alpha = successProgress
+                        val scale = 0.72f + successProgress * 0.28f
+                        scaleX = scale
+                        scaleY = scale
+                        translationY = (1f - successProgress) * 44f
+                    },
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawCannonScene(progress: Float, scene: CannonScene) {
+    val minimumDimension = size.minDimension
+    val screenCenter = Offset(size.width / 2f, size.height / 2f)
+    val enter = smoothStep(0f, CANNON_ENTER_END, progress)
+    val exit = smoothStep(CANNON_EXIT_START, CANNON_EXIT_END, progress)
+    val cannonSize = minimumDimension * 0.105f
+    val leftTargetX = minimumDimension * 0.13f
+    val rightTargetX = size.width - minimumDimension * 0.13f
+    val leftOutsideX = -minimumDimension * 0.22f
+    val rightOutsideX = size.width + minimumDimension * 0.22f
+    val muzzles = ArrayList<Offset>(CANNON_COUNT)
+
+    CANNON_ROW_Y.forEachIndexed { rowIndex, rowY ->
+        val recoil = CANNON_SHOT_TIMES.maxOf { shotTime -> shotPulse(progress, shotTime) }
+        val enteredX = lerp(leftOutsideX, leftTargetX, enter)
+        val x = lerp(enteredX, leftOutsideX, exit) - minimumDimension * 0.018f * recoil
+        val center = Offset(x, size.height * rowY)
+        val muzzle = drawCannonCart(
+            center = center,
+            target = screenCenter,
+            cannonSize = cannonSize,
+        )
+        muzzles += muzzle
+        drawCannonShotEffects(progress, muzzle, screenCenter, minimumDimension)
+    }
+
+    CANNON_ROW_Y.forEachIndexed { rowIndex, rowY ->
+        val recoil = CANNON_SHOT_TIMES.maxOf { shotTime -> shotPulse(progress, shotTime) }
+        val enteredX = lerp(rightOutsideX, rightTargetX, enter)
+        val x = lerp(enteredX, rightOutsideX, exit) + minimumDimension * 0.018f * recoil
+        val center = Offset(x, size.height * rowY)
+        val muzzle = drawCannonCart(
+            center = center,
+            target = screenCenter,
+            cannonSize = cannonSize,
+        )
+        muzzles += muzzle
+        drawCannonShotEffects(progress, muzzle, screenCenter, minimumDimension)
+    }
+
+    scene.particles.forEach { particle ->
+        val shotTime = CANNON_SHOT_TIMES[particle.salvoIndex]
+        val localProgress = ((progress - shotTime) / PARTICLE_DURATION).coerceIn(0f, 1f)
+        if (progress < shotTime || localProgress >= 1f) return@forEach
+        val muzzle = muzzles[particle.cannonIndex]
+        val baseAngle = atan2(screenCenter.y - muzzle.y, screenCenter.x - muzzle.x)
+        val angle = baseAngle + particle.angleOffset
+        val eased = 1f - (1f - localProgress).pow(2)
+        val distance = minimumDimension * particle.speed * eased
+        val point = Offset(
+            x = muzzle.x + cos(angle) * distance,
+            y = muzzle.y + sin(angle) * distance + minimumDimension * 0.10f * localProgress * localProgress,
+        )
+        val alpha = (1f - localProgress).pow(1.25f)
+        val tailLength = minimumDimension * particle.size * 7.5f * (1f - localProgress)
+        drawLine(
+            color = particle.color.copy(alpha = alpha * 0.66f),
+            start = Offset(point.x - cos(angle) * tailLength, point.y - sin(angle) * tailLength),
+            end = point,
+            strokeWidth = minimumDimension * particle.size,
+            cap = StrokeCap.Round,
+        )
+        drawCircle(
+            color = particle.color.copy(alpha = alpha),
+            radius = minimumDimension * particle.size * 1.25f,
+            center = point,
+        )
+    }
+
+    drawSuccessBurst(progress, screenCenter, minimumDimension)
+}
+
+private fun DrawScope.drawCannonCart(
+    center: Offset,
+    target: Offset,
+    cannonSize: Float,
+): Offset {
+    val outline = Color(0xFF30343A)
+    val barrelBlue = Color(0xFF249AF2)
+    val muzzleOrange = Color(0xFFFF6542)
+    val wheelAmber = Color(0xFF9B651F)
+    val highlight = Color(0xFFEAF6FF)
+    val pivot = Offset(center.x, center.y - cannonSize * 0.10f)
+    val angle = atan2(target.y - pivot.y, target.x - pivot.x)
+    val direction = Offset(cos(angle), sin(angle))
+    val normal = Offset(-direction.y, direction.x)
+    val upperNormal = if (normal.y <= 0f) normal else Offset(-normal.x, -normal.y)
+    val lowerNormal = if (normal.y >= 0f) normal else Offset(-normal.x, -normal.y)
+
+    val wheelCenter = moveAlongAndAcross(
+        origin = pivot,
+        direction = direction,
+        normal = lowerNormal,
+        distance = -cannonSize * 0.16f,
+        offset = cannonSize * 0.22f,
+    )
+
+    val barrelStart = moveAlong(pivot, direction, -cannonSize * 0.14f)
+    val barrelEnd = moveAlong(pivot, direction, cannonSize * 0.84f)
+    drawLine(
+        color = outline,
+        start = barrelStart,
+        end = barrelEnd,
+        strokeWidth = cannonSize * 0.64f,
+        cap = StrokeCap.Butt,
+    )
+    drawCircle(
+        color = outline,
+        radius = cannonSize * 0.32f,
+        center = barrelStart,
+    )
+    val innerBarrelStart = moveAlong(pivot, direction, -cannonSize * 0.10f)
+    drawLine(
+        color = barrelBlue,
+        start = innerBarrelStart,
+        end = barrelEnd,
+        strokeWidth = cannonSize * 0.49f,
+        cap = StrokeCap.Butt,
+    )
+    drawCircle(
+        color = barrelBlue,
+        radius = cannonSize * 0.245f,
+        center = innerBarrelStart,
+    )
+
+    drawLine(
+        color = highlight,
+        start = moveAlongAndAcross(
+            pivot,
+            direction,
+            upperNormal,
+            cannonSize * 0.02f,
+            cannonSize * 0.13f,
+        ),
+        end = moveAlongAndAcross(
+            pivot,
+            direction,
+            upperNormal,
+            cannonSize * 0.42f,
+            cannonSize * 0.13f,
+        ),
+        strokeWidth = cannonSize * 0.052f,
+        cap = StrokeCap.Round,
+    )
+
+    val muzzleCenter = moveAlong(pivot, direction, cannonSize * 0.84f)
+    val muzzleBandStart = Offset(
+        x = muzzleCenter.x - normal.x * cannonSize * 0.38f,
+        y = muzzleCenter.y - normal.y * cannonSize * 0.38f,
+    )
+    val muzzleBandEnd = Offset(
+        x = muzzleCenter.x + normal.x * cannonSize * 0.38f,
+        y = muzzleCenter.y + normal.y * cannonSize * 0.38f,
+    )
+    drawLine(
+        color = outline,
+        start = muzzleBandStart,
+        end = muzzleBandEnd,
+        strokeWidth = cannonSize * 0.24f,
+        cap = StrokeCap.Round,
+    )
+    drawLine(
+        color = muzzleOrange,
+        start = Offset(
+            x = muzzleCenter.x - normal.x * cannonSize * 0.33f,
+            y = muzzleCenter.y - normal.y * cannonSize * 0.33f,
+        ),
+        end = Offset(
+            x = muzzleCenter.x + normal.x * cannonSize * 0.33f,
+            y = muzzleCenter.y + normal.y * cannonSize * 0.33f,
+        ),
+        strokeWidth = cannonSize * 0.14f,
+        cap = StrokeCap.Round,
+    )
+    drawLine(
+        color = highlight,
+        start = Offset(
+            x = muzzleCenter.x - normal.x * cannonSize * 0.22f - direction.x * cannonSize * 0.035f,
+            y = muzzleCenter.y - normal.y * cannonSize * 0.22f - direction.y * cannonSize * 0.035f,
+        ),
+        end = Offset(
+            x = muzzleCenter.x + normal.x * cannonSize * 0.02f - direction.x * cannonSize * 0.035f,
+            y = muzzleCenter.y + normal.y * cannonSize * 0.02f - direction.y * cannonSize * 0.035f,
+        ),
+        strokeWidth = cannonSize * 0.035f,
+        cap = StrokeCap.Round,
+    )
+
+    val wheelRadius = cannonSize * 0.34f
+    drawCircle(outline, wheelRadius, wheelCenter)
+    drawCircle(wheelAmber, wheelRadius * 0.80f, wheelCenter)
+    drawCircle(outline, wheelRadius * 0.60f, wheelCenter)
+    repeat(6) { index ->
+        val detailAngle = index * (PI.toFloat() / 3f)
+        drawCircle(
+            color = highlight,
+            radius = wheelRadius * 0.085f,
+            center = Offset(
+                x = wheelCenter.x + cos(detailAngle) * wheelRadius * 0.36f,
+                y = wheelCenter.y + sin(detailAngle) * wheelRadius * 0.36f,
+            ),
+        )
+    }
+    drawCircle(highlight, wheelRadius * 0.25f, wheelCenter)
+    drawCircle(muzzleOrange, wheelRadius * 0.11f, wheelCenter)
+
+    val muzzle = moveAlong(muzzleCenter, direction, cannonSize * 0.16f)
+    return muzzle
+}
+
+private fun moveAlong(origin: Offset, direction: Offset, distance: Float): Offset = Offset(
+    x = origin.x + direction.x * distance,
+    y = origin.y + direction.y * distance,
+)
+
+private fun moveAlongAndAcross(
+    origin: Offset,
+    direction: Offset,
+    normal: Offset,
+    distance: Float,
+    offset: Float,
+): Offset = Offset(
+    x = origin.x + direction.x * distance + normal.x * offset,
+    y = origin.y + direction.y * distance + normal.y * offset,
+)
+
+private fun DrawScope.drawCannonShotEffects(
+    progress: Float,
+    muzzle: Offset,
+    target: Offset,
+    minimumDimension: Float,
+) {
+    val direction = atan2(target.y - muzzle.y, target.x - muzzle.x)
+    CANNON_SHOT_TIMES.forEach { shotTime ->
+        val flash = flashPulse(progress, shotTime)
+        if (flash > 0f) {
+            drawCircle(
+                color = Color(0xFFFFC857).copy(alpha = flash * 0.34f),
+                radius = minimumDimension * (0.018f + 0.035f * (1f - flash)),
+                center = muzzle,
+            )
+            repeat(7) { index ->
+                val angle = direction - 0.72f + index * 0.24f
+                val length = minimumDimension * (0.025f + flash * 0.035f)
+                drawLine(
+                    color = Color(0xFFFFE39A).copy(alpha = flash),
+                    start = muzzle,
+                    end = Offset(muzzle.x + cos(angle) * length, muzzle.y + sin(angle) * length),
+                    strokeWidth = minimumDimension * 0.005f,
+                    cap = StrokeCap.Round,
+                )
+            }
+        }
+
+        val smoke = ((progress - shotTime - 0.018f) / SMOKE_DURATION).coerceIn(0f, 1f)
+        if (progress >= shotTime + 0.018f && smoke < 1f) {
+            repeat(3) { index ->
+                val distance = minimumDimension * (0.018f + index * 0.014f + smoke * 0.035f)
+                val perpendicular = (index - 1) * minimumDimension * 0.012f
+                val point = Offset(
+                    x = muzzle.x + cos(direction) * distance - sin(direction) * perpendicular,
+                    y = muzzle.y + sin(direction) * distance + cos(direction) * perpendicular - minimumDimension * 0.018f * smoke,
+                )
+                drawCircle(
+                    color = Color(0xFFD7E4DC).copy(alpha = (1f - smoke) * 0.48f),
+                    radius = minimumDimension * (0.010f + smoke * 0.016f + index * 0.003f),
+                    center = point,
+                )
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawSuccessBurst(progress: Float, center: Offset, minimumDimension: Float) {
+    val reveal = smoothStep(SUCCESS_START, SUCCESS_END, progress)
+    if (reveal <= 0f) return
+    val ringProgress = ((progress - SUCCESS_START) / (1f - SUCCESS_START)).coerceIn(0f, 1f)
+    drawCircle(
+        color = Color(0xFFFFC857).copy(alpha = (1f - ringProgress) * 0.58f),
+        radius = minimumDimension * (0.08f + ringProgress * 0.18f),
+        center = center,
+        style = androidx.compose.ui.graphics.drawscope.Stroke(width = minimumDimension * 0.005f),
+    )
+    repeat(16) { index ->
+        val angle = index * (PI * 2 / 16).toFloat()
+        val startRadius = minimumDimension * (0.115f + reveal * 0.018f)
+        val endRadius = startRadius + minimumDimension * 0.060f * reveal
+        drawLine(
+            color = if (index % 2 == 0) {
+                Color(0xFFFFC857).copy(alpha = reveal * 0.82f)
+            } else {
+                Color(0xFF249AF2).copy(alpha = reveal * 0.74f)
+            },
+            start = Offset(center.x + cos(angle) * startRadius, center.y + sin(angle) * startRadius),
+            end = Offset(center.x + cos(angle) * endRadius, center.y + sin(angle) * endRadius),
+            strokeWidth = minimumDimension * 0.004f,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+private fun createCannonScene(random: Random): CannonScene {
+    val particles = buildList {
+        repeat(CANNON_COUNT) { cannonIndex ->
+            CANNON_SHOT_TIMES.indices.forEach { salvoIndex ->
+                repeat(PARTICLES_PER_SHOT) {
+                    add(
+                        CannonParticle(
+                            cannonIndex = cannonIndex,
+                            salvoIndex = salvoIndex,
+                            angleOffset = -0.86f + random.nextFloat() * 1.72f,
+                            speed = 0.26f + random.nextFloat() * 0.34f,
+                            size = 0.0027f + random.nextFloat() * 0.0031f,
+                            color = Color.hsv(
+                                hue = random.nextFloat() * 360f,
+                                saturation = 0.72f + random.nextFloat() * 0.28f,
+                                value = 0.72f + random.nextFloat() * 0.28f,
+                            ),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+    return CannonScene(particles = particles)
+}
+
+private fun shotPulse(progress: Float, shotTime: Float): Float {
+    val local = ((progress - shotTime) / RECOIL_DURATION).coerceIn(0f, 1f)
+    return if (progress < shotTime || local >= 1f) 0f else sin(local * PI.toFloat())
+}
+
+private fun flashPulse(progress: Float, shotTime: Float): Float {
+    val local = ((progress - shotTime) / FLASH_DURATION).coerceIn(0f, 1f)
+    return if (progress < shotTime || local >= 1f) 0f else (1f - local).pow(1.6f)
+}
+
+private fun smoothStep(start: Float, end: Float, value: Float): Float {
+    val normalized = ((value - start) / (end - start)).coerceIn(0f, 1f)
+    return normalized * normalized * (3f - 2f * normalized)
+}
+
+private fun lerp(start: Float, end: Float, progress: Float): Float = start + (end - start) * progress
+
+private data class CannonScene(
+    val particles: List<CannonParticle>,
+)
+
+private data class CannonParticle(
+    val cannonIndex: Int,
+    val salvoIndex: Int,
+    val angleOffset: Float,
+    val speed: Float,
+    val size: Float,
+    val color: Color,
+)
+
+private val CANNON_ROW_Y = floatArrayOf(0.22f, 0.37f, 0.63f, 0.78f)
+private val CANNON_SHOT_TIMES = floatArrayOf(0.25f, 0.44f, 0.63f)
+private const val CANNON_COUNT = 8
+private const val PARTICLES_PER_SHOT = 18
+private const val CANNON_DURATION_MILLIS = 4_800
+private const val CANNON_ENTER_END = 0.16f
+private const val CANNON_EXIT_START = 0.80f
+private const val CANNON_EXIT_END = 0.94f
+private const val RECOIL_DURATION = 0.09f
+private const val FLASH_DURATION = 0.052f
+private const val SMOKE_DURATION = 0.14f
+private const val PARTICLE_DURATION = 0.24f
+private const val SUCCESS_START = 0.79f
+private const val SUCCESS_END = 0.89f
+private const val GUNDAM_FACE_ASPECT_RATIO = 675f / 598f

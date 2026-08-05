@@ -48,6 +48,7 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
     private var observeLedgerAllJob: Job? = null
     private var observeStatisticsJob: Job? = null
     private var observeStatisticsRangeJob: Job? = null
+    private var isSavingBill = false
     private val preferenceChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == KEY_CATEGORY_ICON_THEME) {
             refreshCategoryIconTheme()
@@ -369,6 +370,7 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun saveAddBill(onSaved: (() -> Unit)? = null) {
+        if (isSavingBill) return
         val form = _uiState.value.addBillState ?: return
         val amountCents = parseAmountCents(form.amountInput)
         if (amountCents <= 0) {
@@ -377,42 +379,49 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
             }
             return
         }
+        isSavingBill = true
         viewModelScope.launch {
-            if (form.editingRecordId == null) {
-                val occurredAt = form.date
-                    .atTime(LocalTime.now())
-                    .atZone(zoneId)
-                    .toInstant()
-                    .toEpochMilli()
-                repository.addRecord(
-                    type = form.type,
-                    category = form.category,
-                    amountCents = amountCents,
-                    note = form.note,
-                    occurredAt = occurredAt,
-                )
-            } else {
-                val existing = repository.getRecordById(form.editingRecordId)
-                if (existing == null) {
-                    _uiState.update { state ->
-                        val current = state.addBillState ?: return@update state
-                        state.copy(addBillState = current.copy(errorMessage = localizedString(R.string.add_bill_record_missing)))
-                    }
-                    return@launch
-                }
-                repository.updateRecord(
-                    existing.copy(
+            try {
+                if (form.editingRecordId == null) {
+                    val occurredAt = form.date
+                        .atTime(LocalTime.now())
+                        .atZone(zoneId)
+                        .toInstant()
+                        .toEpochMilli()
+                    repository.addRecord(
                         type = form.type,
                         category = form.category,
                         amountCents = amountCents,
                         note = form.note,
-                        occurredAt = editedOccurredAt(existing.occurredAt, form.date, zoneId),
-                        updatedAt = System.currentTimeMillis(),
-                    ),
-                )
+                        occurredAt = occurredAt,
+                    )
+                } else {
+                    val existing = repository.getRecordById(form.editingRecordId)
+                    if (existing == null) {
+                        _uiState.update { state ->
+                            val current = state.addBillState ?: return@update state
+                            state.copy(addBillState = current.copy(errorMessage = localizedString(R.string.add_bill_record_missing)))
+                        }
+                        return@launch
+                    }
+                    repository.updateRecord(
+                        existing.copy(
+                            type = form.type,
+                            category = form.category,
+                            amountCents = amountCents,
+                            note = form.note,
+                            occurredAt = editedOccurredAt(existing.occurredAt, form.date, zoneId),
+                            updatedAt = System.currentTimeMillis(),
+                        ),
+                    )
+                }
+                if (onSaved == null) {
+                    _uiState.update { it.copy(addBillState = null) }
+                }
+                onSaved?.invoke()
+            } finally {
+                isSavingBill = false
             }
-            _uiState.update { it.copy(addBillState = null) }
-            onSaved?.invoke()
         }
     }
 

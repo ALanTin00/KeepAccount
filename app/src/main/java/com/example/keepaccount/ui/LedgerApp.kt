@@ -130,13 +130,17 @@ fun AddBillActivityContent(
     viewModel: LedgerViewModel = viewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
+    var saveStage by remember { mutableStateOf(AddBillSaveStage.IDLE) }
+    var saveCelebrationTrigger by remember { mutableIntStateOf(0) }
     SetStatusBarColor(Color.White)
 
     LaunchedEffect(initialMonth, initialDraft) {
         if (initialDraft == null) viewModel.openAddBillForMonth(initialMonth) else viewModel.openAddBillDraft(initialDraft)
     }
 
-    BackHandler(onBack = onFinish)
+    BackHandler {
+        if (saveStage == AddBillSaveStage.IDLE) onFinish()
+    }
 
     CompositionLocalProvider(LocalCategoryIconTheme provides state.categoryIconTheme) {
         Box(
@@ -152,7 +156,14 @@ fun AddBillActivityContent(
                     onCategorySelected = viewModel::updateAddBillCategory,
                     onAppendAmount = viewModel::appendAmountInput,
                     onDeleteAmount = viewModel::deleteAmountInput,
-                    onSave = { viewModel.saveAddBill(onSaved = onFinish) },
+                    onSave = {
+                        if (saveStage == AddBillSaveStage.IDLE) {
+                            viewModel.saveAddBill {
+                                saveCelebrationTrigger = if (saveCelebrationTrigger == Int.MAX_VALUE) 1 else saveCelebrationTrigger + 1
+                                saveStage = AddBillSaveStage.CANNONS
+                            }
+                        }
+                    },
                     onTemplateSelected = viewModel::applyTemplateToAddBill,
                     onShowDatePicker = viewModel::showDatePicker,
                     onShowNoteEditor = viewModel::showNoteEditor,
@@ -174,9 +185,21 @@ fun AddBillActivityContent(
                     )
                 }
             }
+
+            when (saveStage) {
+                AddBillSaveStage.IDLE -> Unit
+                AddBillSaveStage.CANNONS -> CannonCelebrationOverlay(
+                    trigger = saveCelebrationTrigger,
+                    onFinished = { finishedTrigger ->
+                        if (saveCelebrationTrigger == finishedTrigger) onFinish()
+                    },
+                )
+            }
         }
     }
 }
+
+private enum class AddBillSaveStage { IDLE, CANNONS }
 
 @Composable
 fun CategoryDetailActivityContent(
