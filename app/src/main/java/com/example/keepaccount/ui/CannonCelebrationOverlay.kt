@@ -119,19 +119,23 @@ private fun GundamRelief(
     val pitch = 9f * (1f - turn)
     val revealAlpha = smoothStep(0f, 0.18f, reveal)
     val remainingTimeline = ((timelineProgress - SUCCESS_START) / (1f - SUCCESS_START)).coerceIn(0f, 1f)
-    val idleTilt = sin(remainingTimeline * PI.toFloat() * 2f) * 1.4f * turn
-    val eyePower = smoothStep(0.34f, 0.72f, reveal) *
-        (0.74f + 0.26f * sin(reveal * PI.toFloat() * 3f).pow(2))
+    val idlePhase = remainingTimeline * PI.toFloat() * 4f
+    val idleYaw = sin(idlePhase) * 2.4f * turn
+    val idlePitch = cos(idlePhase) * 1.1f * turn
+    val hover = sin(idlePhase) * 4.5f * turn
+    val eyeBreath = (sin(remainingTimeline * PI.toFloat() * 3f - PI.toFloat() / 2f) + 1f) / 2f
+    val eyePower = smoothStep(0.28f, 0.58f, reveal) *
+        (0.12f + 0.88f * smoothStep(0f, 1f, eyeBreath))
 
     Box(
         modifier = modifier.graphicsLayer {
             alpha = revealAlpha
             scaleX = entranceScale
             scaleY = entranceScale
-            rotationY = yaw + idleTilt
-            rotationX = pitch
+            rotationY = yaw + idleYaw
+            rotationX = pitch + idlePitch
             rotationZ = -2.2f * (1f - turn)
-            translationY = (1f - turn) * 54f
+            translationY = (1f - turn) * 54f + hover
             cameraDistance = 14f * density
             transformOrigin = TransformOrigin.Center
         },
@@ -255,23 +259,28 @@ private fun DrawScope.drawGlowPath(
     val stroke = size.minDimension * strokeScale
     drawPath(
         path = path,
-        color = GUNDAM_EYE_GLOW.copy(alpha = 0.12f * power),
-        style = Stroke(width = stroke * 3.6f, cap = StrokeCap.Round),
+        color = GUNDAM_EYE_GLOW.copy(alpha = 0.16f * power),
+        style = Stroke(width = stroke * 7.2f, cap = StrokeCap.Round),
     )
     drawPath(
         path = path,
-        color = GUNDAM_EYE_GLOW.copy(alpha = 0.26f * power),
-        style = Stroke(width = stroke * 2f, cap = StrokeCap.Round),
+        color = GUNDAM_EYE_GLOW.copy(alpha = 0.32f * power),
+        style = Stroke(width = stroke * 4.2f, cap = StrokeCap.Round),
     )
     drawPath(
         path = path,
-        color = GUNDAM_EYE_GLOW.copy(alpha = 0.40f * power),
+        color = GUNDAM_EYE_GLOW.copy(alpha = 0.52f * power),
+        style = Stroke(width = stroke * 2.2f, cap = StrokeCap.Round),
+    )
+    drawPath(
+        path = path,
+        color = GUNDAM_EYE_GLOW.copy(alpha = 0.72f * power),
         style = Fill,
     )
     drawPath(
         path = path,
-        color = Color.White.copy(alpha = 0.72f * power),
-        style = Stroke(width = stroke * 0.34f, cap = StrokeCap.Round),
+        color = Color.White.copy(alpha = 0.92f * power),
+        style = Stroke(width = stroke * 0.48f, cap = StrokeCap.Round),
     )
 }
 
@@ -638,19 +647,19 @@ private data class CannonParticle(
 )
 
 private val CANNON_ROW_Y = floatArrayOf(0.22f, 0.37f, 0.63f, 0.78f)
-private val CANNON_SHOT_TIMES = floatArrayOf(0.25f, 0.44f, 0.63f)
+private val CANNON_SHOT_TIMES = floatArrayOf(0.23f, 0.405f)
 private const val CANNON_COUNT = 8
 private const val PARTICLES_PER_SHOT = 18
-private const val CANNON_DURATION_MILLIS = 4_800
-private const val CANNON_ENTER_END = 0.16f
-private const val CANNON_EXIT_START = 0.80f
-private const val CANNON_EXIT_END = 0.94f
-private const val RECOIL_DURATION = 0.09f
-private const val FLASH_DURATION = 0.052f
-private const val SMOKE_DURATION = 0.14f
-private const val PARTICLE_DURATION = 0.24f
-private const val SUCCESS_START = 0.79f
-private const val SUCCESS_END = 0.89f
+private const val CANNON_DURATION_MILLIS = 5_200
+private const val CANNON_ENTER_END = 0.148f
+private const val CANNON_EXIT_START = 0.50f
+private const val CANNON_EXIT_END = 0.64f
+private const val RECOIL_DURATION = 0.083f
+private const val FLASH_DURATION = 0.048f
+private const val SMOKE_DURATION = 0.129f
+private const val PARTICLE_DURATION = 0.222f
+private const val SUCCESS_START = 0.6154f
+private const val SUCCESS_END = 0.80f
 private const val GUNDAM_FACE_WIDTH = 675f
 private const val GUNDAM_FACE_HEIGHT = 598f
 private const val GUNDAM_FACE_ASPECT_RATIO = GUNDAM_FACE_WIDTH / GUNDAM_FACE_HEIGHT
