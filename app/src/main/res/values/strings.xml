@@ -1,4 +1,16 @@
 <resources>
+    <string name="settings_preferences_title">功能设置</string>
+    <string name="settings_preferences_subtitle">管理应用功能与使用偏好</string>
+    <string name="settings_save_feedback_section">保存反馈</string>
+    <string name="settings_save_animation_title">保存庆祝动画</string>
+    <string name="settings_save_animation_subtitle">账单保存成功后播放礼炮与机体启动动画</string>
+    <string name="settings_animation_style_section">动画效果</string>
+    <string name="settings_animation_cannon_title">礼炮与机体启动</string>
+    <string name="settings_animation_cannon_subtitle">礼炮齐放后展示机体启动效果</string>
+    <string name="settings_animation_fireworks_title">放烟花</string>
+    <string name="settings_animation_fireworks_subtitle">全屏随机绽放彩色烟花</string>
+    <string name="settings_animation_launch_fireworks_title">升空烟花</string>
+    <string name="settings_animation_launch_fireworks_subtitle">烟花从屏幕底部升空后绽放</string>
     <string name="app_name">记你佬味</string>
     <string name="app_add_bill">记你佬味</string>
     <string name="app_ledger_title">佬味账本</string>

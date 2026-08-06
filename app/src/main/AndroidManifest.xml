@@ -65,6 +65,12 @@
             android:screenOrientation="portrait"
             android:theme="@style/Theme.KeepAccount" />
         <activity
+            android:name=".AppPreferencesActivity"
+            android:exported="false"
+            android:label="@string/settings_preferences_title"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.KeepAccount" />
+        <activity
             android:name=".LanguageActivity"
             android:exported="false"
             android:label="@string/app_name"

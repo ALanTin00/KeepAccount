@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,6 +47,7 @@ import com.example.keepaccount.R
 
 @Composable
 internal fun SettingsPage(
+    onOpenAppPreferences: () -> Unit,
     onOpenBeautyPage: () -> Unit,
     onOpenLanguagePage: () -> Unit,
     onOpenChangePhonePage: () -> Unit,
@@ -77,6 +79,13 @@ internal fun SettingsPage(
         )
         Spacer(modifier = Modifier.height(28.dp))
         SettingsSection(title = stringResource(R.string.settings_section_personalize)) {
+            SettingsListItem(
+                icon = SettingsIconType.Preferences,
+                title = stringResource(R.string.settings_preferences_title),
+                subtitle = stringResource(R.string.settings_preferences_subtitle),
+                onClick = onOpenAppPreferences,
+            )
+            SettingsDivider()
             SettingsListItem(
                 icon = SettingsIconType.Beauty,
                 title = stringResource(R.string.beauty_title),
@@ -251,6 +260,7 @@ private fun SettingsIconBadge(icon: SettingsIconType) {
     ) {
         Icon(
             imageVector = when (icon) {
+                SettingsIconType.Preferences -> Icons.Rounded.Tune
                 SettingsIconType.Beauty -> Icons.Rounded.Palette
                 SettingsIconType.Language -> Icons.Rounded.Translate
                 SettingsIconType.Transfer -> Icons.Rounded.PhoneAndroid
@@ -271,6 +281,7 @@ private fun SettingsIconBadge(icon: SettingsIconType) {
 }
 
 private enum class SettingsIconType {
+    Preferences,
     Beauty,
     Language,
     Transfer,

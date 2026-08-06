@@ -21,12 +21,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.keepaccount.AddBillActivity
+import com.example.keepaccount.AppPreferencesActivity
 import com.example.keepaccount.BeautyActivity
 import com.example.keepaccount.CategoryDetailActivity
 import com.example.keepaccount.ChangePhoneActivity
@@ -39,6 +41,8 @@ import com.example.keepaccount.TransactionCalendarActivity
 import com.example.keepaccount.DataTransferActivity
 import com.example.keepaccount.OfflineOcrActivity
 import com.example.keepaccount.R
+import com.example.keepaccount.SaveAnimationEffect
+import com.example.keepaccount.SaveAnimationPreferences
 import com.example.keepaccount.data.BillRecordEntity
 import com.example.keepaccount.data.BillType
 import java.time.LocalDate
@@ -108,6 +112,7 @@ fun LedgerApp(
             onCloseRecordDetail = viewModel::closeRecordDetail,
             onDeleteRecord = viewModel::deleteSelectedRecord,
             onEditRecord = viewModel::editSelectedRecord,
+            onOpenAppPreferences = { context.startActivity(AppPreferencesActivity.createIntent(context)) },
             onOpenBeautyPage = { context.startActivity(BeautyActivity.createIntent(context)) },
             onOpenLanguagePage = { context.startActivity(LanguageActivity.createIntent(context)) },
             onOpenChangePhonePage = { context.startActivity(ChangePhoneActivity.createIntent(context)) },
@@ -130,6 +135,7 @@ fun AddBillActivityContent(
     viewModel: LedgerViewModel = viewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
     var saveStage by remember { mutableStateOf(AddBillSaveStage.IDLE) }
     var saveCelebrationTrigger by remember { mutableIntStateOf(0) }
     SetStatusBarColor(Color.White)
@@ -159,8 +165,16 @@ fun AddBillActivityContent(
                     onSave = {
                         if (saveStage == AddBillSaveStage.IDLE) {
                             viewModel.saveAddBill {
-                                saveCelebrationTrigger = if (saveCelebrationTrigger == Int.MAX_VALUE) 1 else saveCelebrationTrigger + 1
-                                saveStage = AddBillSaveStage.CANNONS
+                                if (SaveAnimationPreferences.isEnabled(context)) {
+                                    saveCelebrationTrigger = if (saveCelebrationTrigger == Int.MAX_VALUE) 1 else saveCelebrationTrigger + 1
+                                    saveStage = when (SaveAnimationPreferences.selectedEffect(context)) {
+                                        SaveAnimationEffect.CANNON_GUNDAM -> AddBillSaveStage.CANNONS
+                                        SaveAnimationEffect.DIRECT_FIREWORKS -> AddBillSaveStage.DIRECT_FIREWORKS
+                                        SaveAnimationEffect.LAUNCH_FIREWORKS -> AddBillSaveStage.LAUNCH_FIREWORKS
+                                    }
+                                } else {
+                                    onFinish()
+                                }
                             }
                         }
                     },
@@ -194,12 +208,56 @@ fun AddBillActivityContent(
                         if (saveCelebrationTrigger == finishedTrigger) onFinish()
                     },
                 )
+                AddBillSaveStage.DIRECT_FIREWORKS -> SaveFireworksOverlay(
+                    trigger = saveCelebrationTrigger,
+                    effect = FireworksEffect.DIRECT_BURST,
+                    onFinished = { finishedTrigger ->
+                        if (saveCelebrationTrigger == finishedTrigger) onFinish()
+                    },
+                )
+                AddBillSaveStage.LAUNCH_FIREWORKS -> SaveFireworksOverlay(
+                    trigger = saveCelebrationTrigger,
+                    effect = FireworksEffect.LAUNCH,
+                    onFinished = { finishedTrigger ->
+                        if (saveCelebrationTrigger == finishedTrigger) onFinish()
+                    },
+                )
             }
         }
     }
 }
 
-private enum class AddBillSaveStage { IDLE, CANNONS }
+private enum class AddBillSaveStage {
+    IDLE,
+    CANNONS,
+    DIRECT_FIREWORKS,
+    LAUNCH_FIREWORKS,
+}
+
+@Composable
+private fun SaveFireworksOverlay(
+    trigger: Int,
+    effect: FireworksEffect,
+    onFinished: (Int) -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(trigger, effect) {
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent().changes.forEach { it.consume() }
+                    }
+                }
+            },
+    ) {
+        FireworksOverlay(
+            trigger = trigger,
+            effect = effect,
+            onFinished = onFinished,
+        )
+    }
+}
 
 @Composable
 fun CategoryDetailActivityContent(
@@ -283,6 +341,7 @@ private fun KeepAccountScreen(
     onCloseRecordDetail: () -> Unit,
     onDeleteRecord: () -> Unit,
     onEditRecord: () -> Unit,
+    onOpenAppPreferences: () -> Unit,
     onOpenBeautyPage: () -> Unit,
     onOpenLanguagePage: () -> Unit,
     onOpenChangePhonePage: () -> Unit,
@@ -380,6 +439,7 @@ private fun KeepAccountScreen(
                     )
 
                     AppTab.SETTINGS -> SettingsPage(
+                        onOpenAppPreferences = onOpenAppPreferences,
                         onOpenBeautyPage = onOpenBeautyPage,
                         onOpenLanguagePage = onOpenLanguagePage,
                         onOpenChangePhonePage = onOpenChangePhonePage,

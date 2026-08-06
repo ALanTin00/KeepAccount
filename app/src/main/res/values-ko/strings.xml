@@ -1,4 +1,16 @@
 <resources>
+    <string name="settings_preferences_title">기능 설정</string>
+    <string name="settings_preferences_subtitle">앱 기능 및 사용 환경 설정 관리</string>
+    <string name="settings_save_feedback_section">저장 피드백</string>
+    <string name="settings_save_animation_title">저장 축하 애니메이션</string>
+    <string name="settings_save_animation_subtitle">저장 완료 후 축포와 기체 작동 애니메이션을 재생합니다</string>
+    <string name="settings_animation_style_section">애니메이션 효과</string>
+    <string name="settings_animation_cannon_title">축포 및 기체 작동</string>
+    <string name="settings_animation_cannon_subtitle">축포 후 기체 작동 효과를 표시합니다</string>
+    <string name="settings_animation_fireworks_title">불꽃놀이</string>
+    <string name="settings_animation_fireworks_subtitle">화면 전체에 화려한 불꽃을 터뜨립니다</string>
+    <string name="settings_animation_launch_fireworks_title">발사형 불꽃놀이</string>
+    <string name="settings_animation_launch_fireworks_subtitle">화면 아래에서 올라온 뒤 불꽃이 터집니다</string>
     <string name="app_name">记你佬味</string>
     <string name="app_add_bill">기록하기</string>
     <string name="app_ledger_title">가계부</string>

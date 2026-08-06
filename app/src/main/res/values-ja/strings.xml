@@ -1,4 +1,16 @@
 <resources>
+    <string name="settings_preferences_title">機能設定</string>
+    <string name="settings_preferences_subtitle">アプリの機能と使用設定を管理</string>
+    <string name="settings_save_feedback_section">保存時のフィードバック</string>
+    <string name="settings_save_animation_title">保存アニメーション</string>
+    <string name="settings_save_animation_subtitle">保存後に祝砲と機体起動アニメーションを再生します</string>
+    <string name="settings_animation_style_section">アニメーション効果</string>
+    <string name="settings_animation_cannon_title">祝砲と機体起動</string>
+    <string name="settings_animation_cannon_subtitle">祝砲の後に機体起動エフェクトを表示します</string>
+    <string name="settings_animation_fireworks_title">花火</string>
+    <string name="settings_animation_fireworks_subtitle">画面全体にカラフルな花火を打ち上げます</string>
+    <string name="settings_animation_launch_fireworks_title">打ち上げ花火</string>
+    <string name="settings_animation_launch_fireworks_subtitle">画面下から上昇して花火が開きます</string>
     <string name="app_name">记你佬味</string>
     <string name="app_add_bill">記録する</string>
     <string name="app_ledger_title">家計簿</string>
