@@ -4,6 +4,8 @@
     <string name="settings_save_feedback_section">保存時のフィードバック</string>
     <string name="settings_save_animation_title">保存アニメーション</string>
     <string name="settings_save_animation_subtitle">保存後に祝砲と機体起動アニメーションを再生します</string>
+    <string name="settings_save_animation_current_effect">現在の効果：%1$s</string>
+    <string name="settings_save_animation_disabled_subtitle">オフ：保存後にアニメーションを再生しません</string>
     <string name="settings_animation_style_section">アニメーション効果</string>
     <string name="settings_animation_cannon_title">祝砲と機体起動</string>
     <string name="settings_animation_cannon_subtitle">祝砲の後に機体起動エフェクトを表示します</string>

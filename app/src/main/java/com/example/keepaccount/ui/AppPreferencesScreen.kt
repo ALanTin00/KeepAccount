@@ -90,6 +90,7 @@ fun AppPreferencesActivityContent(onFinish: () -> Unit) {
             )
             SaveAnimationSetting(
                 enabled = saveAnimationEnabled,
+                selectedEffect = selectedEffect,
                 onEnabledChange = { enabled ->
                     saveAnimationEnabled = enabled
                     SaveAnimationPreferences.setEnabled(context, enabled)
@@ -160,16 +161,8 @@ private fun AnimationEffectRow(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val title = when (effect) {
-        SaveAnimationEffect.CANNON_GUNDAM -> stringResource(R.string.settings_animation_cannon_title)
-        SaveAnimationEffect.DIRECT_FIREWORKS -> stringResource(R.string.settings_animation_fireworks_title)
-        SaveAnimationEffect.LAUNCH_FIREWORKS -> stringResource(R.string.settings_animation_launch_fireworks_title)
-    }
-    val subtitle = when (effect) {
-        SaveAnimationEffect.CANNON_GUNDAM -> stringResource(R.string.settings_animation_cannon_subtitle)
-        SaveAnimationEffect.DIRECT_FIREWORKS -> stringResource(R.string.settings_animation_fireworks_subtitle)
-        SaveAnimationEffect.LAUNCH_FIREWORKS -> stringResource(R.string.settings_animation_launch_fireworks_subtitle)
-    }
+    val title = animationEffectTitle(effect)
+    val subtitle = animationEffectSubtitle(effect)
     val icon = when (effect) {
         SaveAnimationEffect.CANNON_GUNDAM -> Icons.Rounded.PrecisionManufacturing
         SaveAnimationEffect.DIRECT_FIREWORKS -> Icons.Rounded.Celebration
@@ -231,6 +224,20 @@ private fun AnimationEffectRow(
 }
 
 @Composable
+private fun animationEffectTitle(effect: SaveAnimationEffect): String = when (effect) {
+    SaveAnimationEffect.CANNON_GUNDAM -> stringResource(R.string.settings_animation_cannon_title)
+    SaveAnimationEffect.DIRECT_FIREWORKS -> stringResource(R.string.settings_animation_fireworks_title)
+    SaveAnimationEffect.LAUNCH_FIREWORKS -> stringResource(R.string.settings_animation_launch_fireworks_title)
+}
+
+@Composable
+private fun animationEffectSubtitle(effect: SaveAnimationEffect): String = when (effect) {
+    SaveAnimationEffect.CANNON_GUNDAM -> stringResource(R.string.settings_animation_cannon_subtitle)
+    SaveAnimationEffect.DIRECT_FIREWORKS -> stringResource(R.string.settings_animation_fireworks_subtitle)
+    SaveAnimationEffect.LAUNCH_FIREWORKS -> stringResource(R.string.settings_animation_launch_fireworks_subtitle)
+}
+
+@Composable
 private fun PreferencesHeader(onBack: () -> Unit) {
     Row(
         modifier = Modifier
@@ -263,8 +270,17 @@ private fun PreferencesHeader(onBack: () -> Unit) {
 @Composable
 private fun SaveAnimationSetting(
     enabled: Boolean,
+    selectedEffect: SaveAnimationEffect,
     onEnabledChange: (Boolean) -> Unit,
 ) {
+    val subtitle = if (enabled) {
+        stringResource(
+            R.string.settings_save_animation_current_effect,
+            animationEffectTitle(selectedEffect),
+        )
+    } else {
+        stringResource(R.string.settings_save_animation_disabled_subtitle)
+    }
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -306,7 +322,7 @@ private fun SaveAnimationSetting(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = stringResource(R.string.settings_save_animation_subtitle),
+                    text = subtitle,
                     color = MutedText,
                     style = MaterialTheme.typography.bodySmall,
                 )

@@ -4,6 +4,8 @@
     <string name="settings_save_feedback_section">Save feedback</string>
     <string name="settings_save_animation_title">Save celebration animation</string>
     <string name="settings_save_animation_subtitle">Play the cannon and mecha activation animation after saving a bill</string>
+    <string name="settings_save_animation_current_effect">Current effect: %1$s</string>
+    <string name="settings_save_animation_disabled_subtitle">Off. No animation will play after saving</string>
     <string name="settings_animation_style_section">Animation effect</string>
     <string name="settings_animation_cannon_title">Cannon and mecha</string>
     <string name="settings_animation_cannon_subtitle">Fire the cannons, then show the mecha activation</string>

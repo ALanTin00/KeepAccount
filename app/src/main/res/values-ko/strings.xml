@@ -4,6 +4,8 @@
     <string name="settings_save_feedback_section">저장 피드백</string>
     <string name="settings_save_animation_title">저장 축하 애니메이션</string>
     <string name="settings_save_animation_subtitle">저장 완료 후 축포와 기체 작동 애니메이션을 재생합니다</string>
+    <string name="settings_save_animation_current_effect">현재 효과: %1$s</string>
+    <string name="settings_save_animation_disabled_subtitle">꺼짐: 저장 후 애니메이션을 재생하지 않습니다</string>
     <string name="settings_animation_style_section">애니메이션 효과</string>
     <string name="settings_animation_cannon_title">축포 및 기체 작동</string>
     <string name="settings_animation_cannon_subtitle">축포 후 기체 작동 효과를 표시합니다</string>

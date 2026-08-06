@@ -4,6 +4,8 @@
     <string name="settings_save_feedback_section">儲存回饋</string>
     <string name="settings_save_animation_title">儲存慶祝動畫</string>
     <string name="settings_save_animation_subtitle">帳單儲存成功後播放禮炮與機體啟動動畫</string>
+    <string name="settings_save_animation_current_effect">目前效果：%1$s</string>
+    <string name="settings_save_animation_disabled_subtitle">已關閉，儲存後不播放動畫</string>
     <string name="settings_animation_style_section">動畫效果</string>
     <string name="settings_animation_cannon_title">禮炮與機體啟動</string>
     <string name="settings_animation_cannon_subtitle">禮炮齊放後展示機體啟動效果</string>
