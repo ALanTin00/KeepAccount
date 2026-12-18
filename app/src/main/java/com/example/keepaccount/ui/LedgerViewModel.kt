@@ -18,7 +18,6 @@ import com.example.keepaccount.data.BillType
 import com.example.keepaccount.data.CategoryRepository
 import com.example.keepaccount.data.DefaultCategories
 import com.example.keepaccount.data.ReliableBackupService
-import com.example.keepaccount.data.SeedDataFactory
 import com.example.keepaccount.data.TemplateRepository
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -514,24 +513,6 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun generate2026FirstHalfData() {
-        viewModelScope.launch {
-            val start = LocalDate.of(2026, 1, 1).atStartOfDay(zoneId).toInstant().toEpochMilli()
-            val end = LocalDate.of(2026, 7, 1).atStartOfDay(zoneId).toInstant().toEpochMilli()
-            val records = SeedDataFactory.create2026FirstHalfRecords(zoneId)
-            repository.replaceRecordsBetween(start, end, records)
-            _uiState.update {
-                it.copy(
-                    settingsMessage = localizedString(R.string.settings_generated_2026_success, records.size),
-                    selectedMonth = YearMonth.of(2026, 6),
-                    statisticsMonth = YearMonth.of(2026, 6),
-                    selectedCategory = null,
-                )
-            }
-            observeLedgerMonth()
-            observeStatisticsMonth()
-        }
-    }
     fun exportDatabaseData() {
         if (_uiState.value.isBackupWorking) return
         viewModelScope.launch {

@@ -1330,6 +1330,6 @@ private const val MONTHLY_COMPARISON_MONTH_COUNT = 7
 private const val DEFAULT_BAR_HORIZONTAL_HIT_SCALE = 0f
 private const val DAILY_BAR_HORIZONTAL_HIT_SCALE = 0.86f
 private const val DEFAULT_BAR_MAX_HEIGHT_RATIO = 0.86f
-private const val DAILY_BAR_MAX_HEIGHT_RATIO = 0.78f
+private const val DAILY_BAR_MAX_HEIGHT_RATIO = 1f
 private const val MIN_BAR_VERTICAL_HIT_RATIO = 0.5f
 private const val DAILY_TOOLTIP_TOP_PADDING = 4
