@@ -140,6 +140,11 @@
     <string name="statistics_income_composition">Income Breakdown</string>
     <string name="statistics_daily_comparison">Daily Comparison</string>
     <string name="statistics_monthly_comparison">Monthly Comparison</string>
+    <string name="statistics_yearly_comparison">Yearly Comparison</string>
+    <string name="select_year">Select year</string>
+    <string name="yearly_comparison_title">%1$d Year Comparison</string>
+    <string name="yearly_month_total_type">%1$d %2$s</string>
+    <string name="yearly_ranking_title">%1$d Month Ranking</string>
     <string name="statistics_all_ranking">Full ranking &gt;</string>
     <string name="statistics_no_data">No data</string>
     <string name="statistics_daily_empty_title">No records</string>

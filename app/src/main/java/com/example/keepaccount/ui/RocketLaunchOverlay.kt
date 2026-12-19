@@ -47,6 +47,9 @@ private const val ROCKET_ANIMATION_DURATION_MILLIS = 3_400
 private const val IGNITION_START = 0.055f
 private const val LIFT_OFF_START = 0.155f
 private const val ROCKET_EXIT = 0.70f
+private const val STAGE_SEPARATION_START = 0.30f
+private const val STAGE_SEPARATION_END = 0.48f
+private const val SECOND_STAGE_IGNITION = 0.40f
 private const val SUCCESS_START = 0.73f
 
 @Composable
@@ -251,12 +254,11 @@ private fun DrawScope.drawRocketScene(
     scene: RocketScene,
 ) {
     val minimumDimension = size.minDimension
-    val nightEnter = smoothStep(0f, 0.16f, progress)
-    val nightExit = 1f - smoothStep(0.86f, 1f, progress)
-    val nightAlpha = nightEnter * nightExit
+    val sceneFade = 1f - smoothStep(0.86f, 1f, progress)
 
-    drawRect(Color(0xFF07141D).copy(alpha = nightAlpha * 0.82f))
-    drawStars(scene.stars, nightAlpha, minimumDimension)
+    drawRect(Color(0xFF83C9EE))
+    drawCloudBackdrop(minimumDimension, sceneFade)
+    drawStars(scene.stars, sceneFade * 0.18f, minimumDimension)
 
     val shakeStrength = when {
         progress < IGNITION_START -> 0f
@@ -271,23 +273,50 @@ private fun DrawScope.drawRocketScene(
     val shakeY = cos(progress * 730f) * minimumDimension * 0.003f * shakeStrength
 
     translate(left = shakeX, top = shakeY) {
-        drawFlightTrail(progress, minimumDimension)
+        drawLaunchTower(progress, minimumDimension)
         drawLaunchPad(progress, minimumDimension)
-        drawSmokeParticles(progress, scene.smoke, minimumDimension)
-        drawSparkParticles(progress, scene.sparks, minimumDimension)
 
         if (progress < ROCKET_EXIT) {
             val pose = rocketPoseAt(progress, size, minimumDimension)
-            val ignition = smoothStep(IGNITION_START, 0.105f, progress)
-            if (ignition > 0f) {
+            val separation = smoothStep(STAGE_SEPARATION_START, STAGE_SEPARATION_END, progress)
+            if (separation == 0f) {
+                val ignition = smoothStep(IGNITION_START, 0.105f, progress)
                 drawRocketFlame(
                     pose = pose,
                     minimumDimension = minimumDimension,
                     progress = progress,
                     alpha = ignition,
+                    baseOffset = 0.39f,
+                )
+                drawRocket(pose, minimumDimension, RocketStage.FULL)
+            } else {
+                val upperPose = pose
+                    .translated(Offset(-minimumDimension * 0.01f * separation, -minimumDimension * (0.12f + 0.30f * separation)))
+                val boosterPose = pose
+                    .translated(Offset(0f, minimumDimension * (0.18f + 1.45f * separation * separation)))
+                    .rotated(18f * separation)
+                drawRocket(upperPose, minimumDimension, RocketStage.UPPER)
+                if (separation < 0.98f) {
+                    drawRocket(boosterPose, minimumDimension, RocketStage.BOOSTER, alpha = 1f - separation * 0.35f)
+                    drawRocketFlame(
+                        pose = boosterPose,
+                        minimumDimension = minimumDimension,
+                        progress = progress,
+                        alpha = 1f - separation,
+                        baseOffset = 0.39f,
+                        flameScale = 0.72f,
+                    )
+                }
+                val upperIgnition = smoothStep(SECOND_STAGE_IGNITION, STAGE_SEPARATION_END, progress)
+                drawRocketFlame(
+                    pose = upperPose,
+                    minimumDimension = minimumDimension,
+                    progress = progress + 0.3f,
+                    alpha = upperIgnition,
+                    baseOffset = 0.15f,
+                    flameScale = 0.70f,
                 )
             }
-            drawRocket(pose, minimumDimension)
         }
     }
 
@@ -322,55 +351,113 @@ private fun DrawScope.drawLaunchPad(
     progress: Float,
     minimumDimension: Float,
 ) {
-    val padAlpha = (1f - smoothStep(0.48f, 0.66f, progress)).coerceIn(0f, 1f)
-    if (padAlpha == 0f) return
+    val smokeAlpha = (
+        smoothStep(IGNITION_START, 0.11f, progress) *
+            (1f - smoothStep(0.65f, 0.86f, progress))
+        ).coerceIn(0f, 1f)
+    if (smokeAlpha <= 0f) return
 
-    val pose = rocketPoseAt(LIFT_OFF_START, size, minimumDimension)
-    val platformY = pose.position.y + minimumDimension * 0.105f
-    val centerX = pose.position.x
-    val metal = Color(0xFF8EA1AA).copy(alpha = padAlpha)
-    val darkMetal = Color(0xFF43545D).copy(alpha = padAlpha)
-
+    val centerX = size.width * 0.50f
+    val smoke = Color(0xFFDCE8ED).copy(alpha = smokeAlpha * 0.96f)
+    val smokeShadow = Color(0xFFB7CBD5).copy(alpha = smokeAlpha * 0.72f)
+    val plume = Path().apply {
+        moveTo(centerX - minimumDimension * 0.055f, size.height * 0.77f)
+        lineTo(centerX + minimumDimension * 0.055f, size.height * 0.77f)
+        lineTo(centerX + minimumDimension * 0.13f, size.height * 0.98f)
+        lineTo(centerX - minimumDimension * 0.13f, size.height * 0.98f)
+        close()
+    }
+    drawPath(plume, smokeShadow)
     drawRoundRect(
-        color = darkMetal,
-        topLeft = Offset(centerX - minimumDimension * 0.15f, platformY),
-        size = Size(minimumDimension * 0.30f, minimumDimension * 0.026f),
-        cornerRadius = androidx.compose.ui.geometry.CornerRadius(minimumDimension * 0.008f),
+        color = smokeShadow,
+        topLeft = Offset(centerX - minimumDimension * 0.13f, size.height * 0.91f),
+        size = Size(minimumDimension * 0.26f, size.height * 0.10f),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(minimumDimension * 0.06f),
     )
-    drawLine(
-        color = metal,
-        start = Offset(centerX - minimumDimension * 0.105f, platformY + minimumDimension * 0.02f),
-        end = Offset(centerX - minimumDimension * 0.14f, platformY + minimumDimension * 0.09f),
-        strokeWidth = minimumDimension * 0.012f,
-        cap = StrokeCap.Round,
-    )
-    drawLine(
-        color = metal,
-        start = Offset(centerX + minimumDimension * 0.105f, platformY + minimumDimension * 0.02f),
-        end = Offset(centerX + minimumDimension * 0.14f, platformY + minimumDimension * 0.09f),
-        strokeWidth = minimumDimension * 0.012f,
-        cap = StrokeCap.Round,
-    )
+    listOf(
+        Offset(centerX - minimumDimension * 0.18f, size.height * 0.93f) to minimumDimension * 0.13f,
+        Offset(centerX - minimumDimension * 0.07f, size.height * 0.89f) to minimumDimension * 0.16f,
+        Offset(centerX + minimumDimension * 0.07f, size.height * 0.89f) to minimumDimension * 0.16f,
+        Offset(centerX + minimumDimension * 0.18f, size.height * 0.93f) to minimumDimension * 0.13f,
+    ).forEach { (center, radius) ->
+        drawCircle(smoke, radius, center)
+    }
+}
 
-    val towerX = centerX - minimumDimension * 0.18f
-    val towerTop = platformY - minimumDimension * 0.31f
-    drawLine(metal, Offset(towerX, towerTop), Offset(towerX, platformY), minimumDimension * 0.012f)
-    drawLine(metal, Offset(towerX + minimumDimension * 0.045f, towerTop), Offset(towerX + minimumDimension * 0.045f, platformY), minimumDimension * 0.009f)
-    repeat(5) { index ->
-        val y = towerTop + minimumDimension * (0.045f + index * 0.055f)
-        drawLine(
+private fun DrawScope.drawLaunchTower(
+    progress: Float,
+    minimumDimension: Float,
+) {
+    val alpha = (1f - smoothStep(IGNITION_START * 0.75f, LIFT_OFF_START, progress)).coerceIn(0f, 1f)
+    if (alpha <= 0f) return
+
+    val pose = rocketPoseAt(0f, size, minimumDimension)
+    val anchorY = pose.position.y + minimumDimension * 0.24f
+    val baseY = size.height * 0.99f
+    val metal = Color(0xFF9AA9B0).copy(alpha = alpha)
+    val darkMetal = Color(0xFF65777F).copy(alpha = alpha)
+    val leftBase = size.width * 0.12f
+    val rightBase = size.width * 0.88f
+    val leftTop = pose.position.x - minimumDimension * 0.22f
+    val rightTop = pose.position.x + minimumDimension * 0.22f
+    val railGap = minimumDimension * 0.055f
+
+    fun drawTowerSide(base: Float, top: Float, direction: Float) {
+        drawLine(metal, Offset(base, baseY), Offset(top, anchorY), minimumDimension * 0.012f)
+        drawLine(metal, Offset(base + direction * railGap, baseY), Offset(top + direction * railGap, anchorY), minimumDimension * 0.008f)
+        repeat(7) { index ->
+            val fraction = (index + 1) / 8f
+            val y = anchorY + (baseY - anchorY) * fraction
+            val x = top + (base - top) * fraction
+            drawLine(
+                darkMetal,
+                Offset(x, y),
+                Offset(x + direction * railGap, y),
+                minimumDimension * 0.005f,
+            )
+        }
+        drawRoundRect(
             color = darkMetal,
-            start = Offset(towerX, y),
-            end = Offset(towerX + minimumDimension * 0.045f, y + minimumDimension * 0.025f),
-            strokeWidth = minimumDimension * 0.006f,
+            topLeft = Offset(base - minimumDimension * 0.05f, baseY - minimumDimension * 0.018f),
+            size = Size(minimumDimension * 0.14f, minimumDimension * 0.035f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(minimumDimension * 0.01f),
         )
     }
-    drawLine(
-        color = metal,
-        start = Offset(towerX + minimumDimension * 0.04f, towerTop + minimumDimension * 0.07f),
-        end = Offset(centerX - minimumDimension * 0.045f, towerTop + minimumDimension * 0.105f),
-        strokeWidth = minimumDimension * 0.011f,
-        cap = StrokeCap.Round,
+
+    drawTowerSide(leftBase, leftTop, 1f)
+    drawTowerSide(rightBase, rightTop, -1f)
+    drawLine(metal, Offset(leftTop, anchorY), Offset(pose.position.x - minimumDimension * 0.08f, anchorY), minimumDimension * 0.014f, StrokeCap.Round)
+    drawLine(metal, Offset(rightTop, anchorY), Offset(pose.position.x + minimumDimension * 0.08f, anchorY), minimumDimension * 0.014f, StrokeCap.Round)
+    drawLine(darkMetal, Offset(leftTop, anchorY + minimumDimension * 0.05f), Offset(rightTop, anchorY + minimumDimension * 0.05f), minimumDimension * 0.006f)
+}
+
+private fun DrawScope.drawCloudBackdrop(
+    minimumDimension: Float,
+    alpha: Float,
+) {
+    val cloud = Color(0xFFF8FCFF).copy(alpha = alpha)
+    val shadow = Color(0xFFD8E9F3).copy(alpha = alpha * 0.9f)
+    drawRoundRect(
+        color = shadow,
+        topLeft = Offset(-minimumDimension * 0.08f, size.height * 0.86f),
+        size = Size(size.width * 1.16f, minimumDimension * 0.20f),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(minimumDimension * 0.08f),
+    )
+    listOf(
+        Offset(size.width * 0.04f, size.height * 0.78f) to minimumDimension * 0.11f,
+        Offset(size.width * 0.17f, size.height * 0.84f) to minimumDimension * 0.14f,
+        Offset(size.width * 0.33f, size.height * 0.81f) to minimumDimension * 0.12f,
+        Offset(size.width * 0.67f, size.height * 0.82f) to minimumDimension * 0.13f,
+        Offset(size.width * 0.84f, size.height * 0.78f) to minimumDimension * 0.15f,
+        Offset(size.width * 0.98f, size.height * 0.84f) to minimumDimension * 0.12f,
+    ).forEach { (center, radius) ->
+        drawCircle(cloud, radius, center)
+    }
+    drawRoundRect(
+        color = cloud,
+        topLeft = Offset(-minimumDimension * 0.04f, size.height * 0.84f),
+        size = Size(size.width * 1.08f, minimumDimension * 0.18f),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(minimumDimension * 0.08f),
     )
 }
 
@@ -462,141 +549,334 @@ private fun DrawScope.drawRocketFlame(
     minimumDimension: Float,
     progress: Float,
     alpha: Float,
+    baseOffset: Float = 0.39f,
+    flameScale: Float = 1f,
 ) {
-    val rocketWidth = minimumDimension * 0.092f
-    val rocketHeight = rocketWidth * 2.18f
+    val rocketWidth = minimumDimension * 0.12f * flameScale
+    val rocketHeight = minimumDimension * 0.52f * flameScale
     val pulse = 0.82f + 0.18f * sin(progress * 210f)
+    val flameCenter = pose.exhaust
 
-    rotate(degrees = pose.rotation, pivot = pose.position) {
+    rotate(degrees = pose.rotation, pivot = flameCenter) {
         val outerFlame = Path().apply {
-            moveTo(pose.position.x - rocketWidth * 0.20f, pose.position.y + rocketHeight * 0.39f)
+            moveTo(flameCenter.x - rocketWidth * 0.20f, flameCenter.y)
             quadraticTo(
-                pose.position.x - rocketWidth * 0.32f,
-                pose.position.y + rocketHeight * 0.64f,
-                pose.position.x,
-                pose.position.y + rocketHeight * (0.72f + 0.13f * pulse),
+                flameCenter.x - rocketWidth * 0.32f,
+                flameCenter.y + rocketHeight * 0.25f,
+                flameCenter.x,
+                flameCenter.y + rocketHeight * (0.50f + 0.13f * pulse),
             )
             quadraticTo(
-                pose.position.x + rocketWidth * 0.32f,
-                pose.position.y + rocketHeight * 0.64f,
-                pose.position.x + rocketWidth * 0.20f,
-                pose.position.y + rocketHeight * 0.39f,
+                flameCenter.x + rocketWidth * 0.32f,
+                flameCenter.y + rocketHeight * 0.25f,
+                flameCenter.x + rocketWidth * 0.20f,
+                flameCenter.y,
             )
             close()
         }
-        drawPath(outerFlame, Color(0xFFFF6B35).copy(alpha = alpha * 0.95f))
+        drawPath(outerFlame, Color(0xFFFF7A3D).copy(alpha = alpha * 0.95f))
 
         val innerFlame = Path().apply {
-            moveTo(pose.position.x - rocketWidth * 0.10f, pose.position.y + rocketHeight * 0.42f)
+            moveTo(flameCenter.x - rocketWidth * 0.10f, flameCenter.y)
             quadraticTo(
-                pose.position.x,
-                pose.position.y + rocketHeight * 0.60f,
-                pose.position.x,
-                pose.position.y + rocketHeight * (0.68f + 0.09f * pulse),
+                flameCenter.x,
+                flameCenter.y + rocketHeight * 0.25f,
+                flameCenter.x,
+                flameCenter.y + rocketHeight * (0.48f + 0.09f * pulse),
             )
             quadraticTo(
-                pose.position.x + rocketWidth * 0.13f,
-                pose.position.y + rocketHeight * 0.58f,
-                pose.position.x + rocketWidth * 0.10f,
-                pose.position.y + rocketHeight * 0.42f,
+                flameCenter.x + rocketWidth * 0.13f,
+                flameCenter.y + rocketHeight * 0.24f,
+                flameCenter.x + rocketWidth * 0.10f,
+                flameCenter.y,
             )
             close()
         }
-        drawPath(innerFlame, Color(0xFFFFE66D).copy(alpha = alpha))
+        drawPath(innerFlame, Color(0xFFFFF4B5).copy(alpha = alpha))
+        repeat(3) { index ->
+            drawCircle(
+                color = Color.White.copy(alpha = alpha * 0.9f),
+                radius = rocketWidth * 0.055f,
+                center = Offset(
+                    flameCenter.x + (index - 1) * rocketWidth * 0.16f,
+                    flameCenter.y + rocketHeight * 0.04f,
+                ),
+            )
+        }
     }
 }
 
 private fun DrawScope.drawRocket(
     pose: RocketPose,
     minimumDimension: Float,
+    stage: RocketStage = RocketStage.FULL,
+    alpha: Float = 1f,
 ) {
-    val rocketWidth = minimumDimension * 0.092f
-    val rocketHeight = rocketWidth * 2.18f
+    when (stage) {
+        RocketStage.FULL -> drawFullRocket(pose, minimumDimension, alpha)
+        RocketStage.UPPER -> drawUpperStage(pose, minimumDimension, alpha)
+        RocketStage.BOOSTER -> drawBoosterStage(pose, minimumDimension, alpha)
+    }
+}
+
+private fun DrawScope.drawFullRocket(
+    pose: RocketPose,
+    minimumDimension: Float,
+    alpha: Float = 1f,
+) {
+    val rocketWidth = minimumDimension * 0.12f
+    val rocketHeight = minimumDimension * 0.52f
     val center = pose.position
 
     rotate(degrees = pose.rotation, pivot = center) {
+        val outline = Color(0xFF171B20).copy(alpha = alpha)
+        val white = Color(0xFFF8F9F8).copy(alpha = alpha)
+
         val leftFin = Path().apply {
-            moveTo(center.x - rocketWidth * 0.33f, center.y + rocketHeight * 0.16f)
-            lineTo(center.x - rocketWidth * 0.72f, center.y + rocketHeight * 0.46f)
-            lineTo(center.x - rocketWidth * 0.24f, center.y + rocketHeight * 0.38f)
+            moveTo(center.x - rocketWidth * 0.42f, center.y + rocketHeight * 0.25f)
+            lineTo(center.x - rocketWidth * 0.92f, center.y + rocketHeight * 0.48f)
+            lineTo(center.x - rocketWidth * 0.92f, center.y + rocketHeight * 0.63f)
+            lineTo(center.x - rocketWidth * 0.34f, center.y + rocketHeight * 0.61f)
             close()
         }
         val rightFin = Path().apply {
-            moveTo(center.x + rocketWidth * 0.33f, center.y + rocketHeight * 0.16f)
-            lineTo(center.x + rocketWidth * 0.72f, center.y + rocketHeight * 0.46f)
-            lineTo(center.x + rocketWidth * 0.24f, center.y + rocketHeight * 0.38f)
+            moveTo(center.x + rocketWidth * 0.42f, center.y + rocketHeight * 0.25f)
+            lineTo(center.x + rocketWidth * 0.92f, center.y + rocketHeight * 0.48f)
+            lineTo(center.x + rocketWidth * 0.92f, center.y + rocketHeight * 0.63f)
+            lineTo(center.x + rocketWidth * 0.34f, center.y + rocketHeight * 0.61f)
             close()
         }
-        drawPath(leftFin, Color(0xFFE94F4F))
-        drawPath(rightFin, Color(0xFFE94F4F))
+        drawPath(leftFin, white)
+        drawPath(rightFin, white)
+        drawPath(leftFin, outline, style = Stroke(width = minimumDimension * 0.005f))
+        drawPath(rightFin, outline, style = Stroke(width = minimumDimension * 0.005f))
 
         val body = Path().apply {
-            moveTo(center.x, center.y - rocketHeight * 0.55f)
-            cubicTo(
-                center.x - rocketWidth * 0.45f,
-                center.y - rocketHeight * 0.30f,
-                center.x - rocketWidth * 0.43f,
-                center.y + rocketHeight * 0.22f,
-                center.x - rocketWidth * 0.23f,
-                center.y + rocketHeight * 0.42f,
-            )
-            lineTo(center.x + rocketWidth * 0.23f, center.y + rocketHeight * 0.42f)
-            cubicTo(
-                center.x + rocketWidth * 0.43f,
-                center.y + rocketHeight * 0.22f,
-                center.x + rocketWidth * 0.45f,
-                center.y - rocketHeight * 0.30f,
-                center.x,
-                center.y - rocketHeight * 0.55f,
-            )
+            moveTo(center.x - rocketWidth * 0.42f, center.y - rocketHeight * 0.27f)
+            lineTo(center.x + rocketWidth * 0.42f, center.y - rocketHeight * 0.27f)
+            lineTo(center.x + rocketWidth * 0.42f, center.y + rocketHeight * 0.38f)
+            lineTo(center.x + rocketWidth * 0.28f, center.y + rocketHeight * 0.50f)
+            lineTo(center.x - rocketWidth * 0.28f, center.y + rocketHeight * 0.50f)
+            lineTo(center.x - rocketWidth * 0.42f, center.y + rocketHeight * 0.38f)
             close()
         }
-        drawPath(body, Color(0xFFF4F7F8))
-        drawPath(
-            path = body,
-            color = Color(0xFF32434B),
-            style = Stroke(width = minimumDimension * 0.0045f),
-        )
+        drawPath(body, white)
+        drawPath(body, outline, style = Stroke(width = minimumDimension * 0.005f))
 
         val nose = Path().apply {
-            moveTo(center.x, center.y - rocketHeight * 0.55f)
+            moveTo(center.x, center.y - rocketHeight * 0.51f)
             quadraticTo(
-                center.x - rocketWidth * 0.31f,
-                center.y - rocketHeight * 0.34f,
-                center.x - rocketWidth * 0.38f,
-                center.y - rocketHeight * 0.20f,
+                center.x - rocketWidth * 0.40f,
+                center.y - rocketHeight * 0.39f,
+                center.x - rocketWidth * 0.42f,
+                center.y - rocketHeight * 0.27f,
             )
-            lineTo(center.x + rocketWidth * 0.38f, center.y - rocketHeight * 0.20f)
+            lineTo(center.x + rocketWidth * 0.42f, center.y - rocketHeight * 0.27f)
             quadraticTo(
-                center.x + rocketWidth * 0.31f,
-                center.y - rocketHeight * 0.34f,
+                center.x + rocketWidth * 0.40f,
+                center.y - rocketHeight * 0.39f,
                 center.x,
-                center.y - rocketHeight * 0.55f,
+                center.y - rocketHeight * 0.51f,
             )
             close()
         }
-        drawPath(nose, Color(0xFFE94F4F))
+        drawPath(nose, outline)
 
-        drawCircle(
-            color = Color(0xFF24333A),
-            radius = rocketWidth * 0.24f,
-            center = Offset(center.x, center.y - rocketHeight * 0.08f),
+        drawCircle(outline, rocketWidth * 0.105f, Offset(center.x, center.y - rocketHeight * 0.17f))
+        drawCircle(Color(0xFF080B0E).copy(alpha = alpha), rocketWidth * 0.075f, Offset(center.x, center.y - rocketHeight * 0.17f))
+
+        drawRoundRect(
+            color = outline,
+            topLeft = Offset(center.x - rocketWidth * 0.43f, center.y - rocketHeight * 0.015f),
+            size = Size(rocketWidth * 0.86f, rocketHeight * 0.09f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(rocketWidth * 0.03f),
         )
-        drawCircle(
-            color = Color(0xFF7ED6DF),
-            radius = rocketWidth * 0.17f,
-            center = Offset(center.x, center.y - rocketHeight * 0.08f),
+        repeat(3) { index ->
+            drawRoundRect(
+                color = outline,
+                topLeft = Offset(
+                    center.x + (index - 1) * rocketWidth * 0.24f - rocketWidth * 0.065f,
+                    center.y - rocketHeight * 0.095f,
+                ),
+                size = Size(rocketWidth * 0.13f, rocketHeight * 0.07f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(rocketWidth * 0.025f),
+            )
+        }
+
+        drawCircle(outline, rocketWidth * 0.105f, Offset(center.x, center.y + rocketHeight * 0.13f))
+        drawCircle(Color(0xFF080B0E).copy(alpha = alpha), rocketWidth * 0.075f, Offset(center.x, center.y + rocketHeight * 0.13f))
+
+        val nozzle = Path().apply {
+            moveTo(center.x - rocketWidth * 0.14f, center.y + rocketHeight * 0.35f)
+            quadraticTo(
+                center.x - rocketWidth * 0.20f,
+                center.y + rocketHeight * 0.48f,
+                center.x - rocketWidth * 0.14f,
+                center.y + rocketHeight * 0.57f,
+            )
+            lineTo(center.x + rocketWidth * 0.14f, center.y + rocketHeight * 0.57f)
+            quadraticTo(
+                center.x + rocketWidth * 0.20f,
+                center.y + rocketHeight * 0.48f,
+                center.x + rocketWidth * 0.14f,
+                center.y + rocketHeight * 0.35f,
+            )
+            close()
+        }
+        drawPath(nozzle, white)
+        drawPath(nozzle, outline, style = Stroke(width = minimumDimension * 0.005f))
+        repeat(3) { index ->
+            drawRoundRect(
+                color = outline,
+                topLeft = Offset(
+                    center.x + (index - 1) * rocketWidth * 0.30f - rocketWidth * 0.10f,
+                    center.y + rocketHeight * 0.48f,
+                ),
+                size = Size(rocketWidth * 0.20f, rocketHeight * 0.13f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(rocketWidth * 0.035f),
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawUpperStage(
+    pose: RocketPose,
+    minimumDimension: Float,
+    alpha: Float,
+) {
+    val width = minimumDimension * 0.088f
+    val height = width * 3.35f
+    val center = pose.position
+    rotate(degrees = pose.rotation, pivot = center) {
+        val body = Path().apply {
+            moveTo(center.x, center.y - height * 0.54f)
+            quadraticTo(center.x - width * 0.43f, center.y - height * 0.36f, center.x - width * 0.43f, center.y - height * 0.18f)
+            lineTo(center.x - width * 0.43f, center.y + height * 0.42f)
+            lineTo(center.x + width * 0.43f, center.y + height * 0.42f)
+            lineTo(center.x + width * 0.43f, center.y - height * 0.18f)
+            quadraticTo(center.x + width * 0.43f, center.y - height * 0.36f, center.x, center.y - height * 0.54f)
+            close()
+        }
+        drawPath(body, Color(0xFFF4F7F8).copy(alpha = alpha))
+        drawPath(body, Color(0xFF182127).copy(alpha = alpha), style = Stroke(width = minimumDimension * 0.004f))
+        drawPath(
+            Path().apply {
+                moveTo(center.x, center.y - height * 0.54f)
+                quadraticTo(center.x - width * 0.43f, center.y - height * 0.40f, center.x - width * 0.43f, center.y - height * 0.20f)
+                lineTo(center.x + width * 0.43f, center.y - height * 0.20f)
+                quadraticTo(center.x + width * 0.43f, center.y - height * 0.40f, center.x, center.y - height * 0.54f)
+                close()
+            },
+            Color(0xFF111820).copy(alpha = alpha),
         )
-        drawCircle(
-            color = Color.White.copy(alpha = 0.7f),
-            radius = rocketWidth * 0.055f,
-            center = Offset(
-                center.x - rocketWidth * 0.055f,
-                center.y - rocketHeight * 0.11f,
-            ),
+        drawCircle(Color(0xFF171D22).copy(alpha = alpha), width * 0.19f, Offset(center.x, center.y - height * 0.05f))
+        drawCircle(Color(0xFF0B1014).copy(alpha = alpha), width * 0.12f, Offset(center.x, center.y - height * 0.05f))
+        repeat(3) { index ->
+            drawRoundRect(
+                color = Color(0xFF111820).copy(alpha = alpha),
+                topLeft = Offset(
+                    center.x + (index - 1) * width * 0.25f - width * 0.065f,
+                    center.y + height * 0.04f,
+                ),
+                size = Size(width * 0.13f, height * 0.08f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(width * 0.02f),
+            )
+        }
+        drawRoundRect(
+            color = Color(0xFF303A40).copy(alpha = alpha),
+            topLeft = Offset(center.x - width * 0.45f, center.y + height * 0.14f),
+            size = Size(width * 0.90f, height * 0.06f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(width * 0.02f),
+        )
+        drawCircle(Color(0xFF171D22).copy(alpha = alpha), width * 0.19f, Offset(center.x, center.y + height * 0.24f))
+        drawCircle(Color(0xFF0B1014).copy(alpha = alpha), width * 0.12f, Offset(center.x, center.y + height * 0.24f))
+        drawRoundRect(
+            color = Color(0xFF303A40).copy(alpha = alpha),
+            topLeft = Offset(center.x - width * 0.46f, center.y + height * 0.34f),
+            size = Size(width * 0.92f, height * 0.09f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(width * 0.02f),
         )
     }
 }
+
+private fun DrawScope.drawBoosterStage(
+    pose: RocketPose,
+    minimumDimension: Float,
+    alpha: Float,
+) {
+    val width = minimumDimension * 0.10f
+    val height = width * 1.70f
+    val center = pose.position
+    rotate(degrees = pose.rotation, pivot = center) {
+        val body = Path().apply {
+            moveTo(center.x - width * 0.34f, center.y - height * 0.48f)
+            lineTo(center.x + width * 0.34f, center.y - height * 0.48f)
+            lineTo(center.x + width * 0.45f, center.y + height * 0.30f)
+            lineTo(center.x + width * 0.30f, center.y + height * 0.46f)
+            lineTo(center.x - width * 0.30f, center.y + height * 0.46f)
+            lineTo(center.x - width * 0.45f, center.y + height * 0.30f)
+            close()
+        }
+        drawPath(body, Color(0xFFDDE4E7).copy(alpha = alpha))
+        drawPath(body, Color(0xFF182127).copy(alpha = alpha), style = Stroke(width = minimumDimension * 0.004f))
+        drawRoundRect(
+            color = Color(0xFF3A454B).copy(alpha = alpha),
+            topLeft = Offset(center.x - width * 0.39f, center.y - height * 0.28f),
+            size = Size(width * 0.78f, height * 0.08f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(width * 0.02f),
+        )
+        drawRoundRect(
+            color = Color(0xFF3A454B).copy(alpha = alpha),
+            topLeft = Offset(center.x - width * 0.40f, center.y + height * 0.18f),
+            size = Size(width * 0.80f, height * 0.07f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(width * 0.02f),
+        )
+        val leftFin = Path().apply {
+            moveTo(center.x - width * 0.40f, center.y + height * 0.08f)
+            lineTo(center.x - width * 0.90f, center.y + height * 0.45f)
+            lineTo(center.x - width * 0.34f, center.y + height * 0.36f)
+            close()
+        }
+        val rightFin = Path().apply {
+            moveTo(center.x + width * 0.40f, center.y + height * 0.08f)
+            lineTo(center.x + width * 0.90f, center.y + height * 0.45f)
+            lineTo(center.x + width * 0.34f, center.y + height * 0.36f)
+            close()
+        }
+        drawPath(leftFin, Color(0xFF303A40).copy(alpha = alpha))
+        drawPath(rightFin, Color(0xFF303A40).copy(alpha = alpha))
+        drawRoundRect(
+            color = Color(0xFF111820).copy(alpha = alpha),
+            topLeft = Offset(center.x - width * 0.46f, center.y + height * 0.30f),
+            size = Size(width * 0.92f, height * 0.18f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(width * 0.03f),
+        )
+        repeat(3) { index ->
+            drawRoundRect(
+                color = Color(0xFF202B31).copy(alpha = alpha),
+                topLeft = Offset(
+                    center.x + (index - 1) * width * 0.24f - width * 0.07f,
+                    center.y + height * 0.40f,
+                ),
+                size = Size(width * 0.14f, height * 0.16f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(width * 0.02f),
+            )
+        }
+    }
+}
+
+private enum class RocketStage {
+    FULL,
+    UPPER,
+    BOOSTER,
+}
+
+private fun RocketPose.translated(offset: Offset): RocketPose = copy(
+    position = position + offset,
+    exhaust = exhaust + offset,
+)
+
+private fun RocketPose.rotated(delta: Float): RocketPose = copy(rotation = rotation + delta)
 
 private fun rocketPoseAt(
     progress: Float,
@@ -616,11 +896,11 @@ private fun rocketPoseAt(
         Offset.Zero
     }
     val adjustedPosition = position + preLaunchJitter
-    val rocketHeight = minimumDimension * 0.092f * 2.18f
+    val rocketHeight = minimumDimension * 0.52f
     val angle = rotation * PI.toFloat() / 180f
     val exhaustVector = Offset(
-        x = -sin(angle) * rocketHeight * 0.48f,
-        y = cos(angle) * rocketHeight * 0.48f,
+        x = -sin(angle) * rocketHeight * 0.56f,
+        y = cos(angle) * rocketHeight * 0.56f,
     )
     return RocketPose(
         position = adjustedPosition,
@@ -635,9 +915,9 @@ private fun rocketPositionAtFlight(
 ): Offset {
     val t = flightProgress.coerceIn(0f, 1f).pow(1.42f)
     val inverse = 1f - t
-    val start = Offset(canvasSize.width * 0.54f, canvasSize.height * 0.76f)
-    val control = Offset(canvasSize.width * 0.40f, canvasSize.height * 0.36f)
-    val end = Offset(canvasSize.width * 0.79f, -canvasSize.height * 0.16f)
+    val start = Offset(canvasSize.width * 0.50f, canvasSize.height * 0.76f)
+    val control = Offset(canvasSize.width * 0.50f, canvasSize.height * 0.36f)
+    val end = Offset(canvasSize.width * 0.58f, -canvasSize.height * 0.16f)
     return Offset(
         x = inverse * inverse * start.x + 2f * inverse * t * control.x + t * t * end.x,
         y = inverse * inverse * start.y + 2f * inverse * t * control.y + t * t * end.y,
@@ -649,9 +929,9 @@ private fun rocketTangentAtFlight(
     canvasSize: Size,
 ): Offset {
     val t = flightProgress.coerceIn(0f, 1f).pow(1.42f)
-    val start = Offset(canvasSize.width * 0.54f, canvasSize.height * 0.76f)
-    val control = Offset(canvasSize.width * 0.40f, canvasSize.height * 0.36f)
-    val end = Offset(canvasSize.width * 0.79f, -canvasSize.height * 0.16f)
+    val start = Offset(canvasSize.width * 0.50f, canvasSize.height * 0.76f)
+    val control = Offset(canvasSize.width * 0.50f, canvasSize.height * 0.36f)
+    val end = Offset(canvasSize.width * 0.58f, -canvasSize.height * 0.16f)
     return Offset(
         x = 2f * (1f - t) * (control.x - start.x) + 2f * t * (end.x - control.x),
         y = 2f * (1f - t) * (control.y - start.y) + 2f * t * (end.y - control.y),

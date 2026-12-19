@@ -182,7 +182,7 @@ internal fun MonthlyRankingPage(
 }
 
 @Composable
-private fun FullRankingRecordRow(record: BillRecordEntity, onClick: () -> Unit) {
+internal fun FullRankingRecordRow(record: BillRecordEntity, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()

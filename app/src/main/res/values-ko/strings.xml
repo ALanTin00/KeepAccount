@@ -140,6 +140,11 @@
     <string name="statistics_income_composition">수입 구성</string>
     <string name="statistics_daily_comparison">일별 비교</string>
     <string name="statistics_monthly_comparison">월별 비교</string>
+    <string name="statistics_yearly_comparison">연간 비교</string>
+    <string name="select_year">연도 선택</string>
+    <string name="yearly_comparison_title">%1$d년 비교</string>
+    <string name="yearly_month_total_type">%1$d월 %2$s</string>
+    <string name="yearly_ranking_title">%1$d월 순위</string>
     <string name="statistics_all_ranking">전체 순위 〉</string>
     <string name="statistics_no_data">데이터 없음</string>
     <string name="statistics_daily_empty_title">기록 없음</string>

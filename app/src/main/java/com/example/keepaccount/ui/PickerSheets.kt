@@ -429,19 +429,20 @@ internal fun MonthWheelColumn(
             ),
         )
     }
+    var isPositioned by remember(listState) { mutableStateOf(false) }
     val latestSelectedIndex by rememberUpdatedState(selectedIndex)
     val latestOnSelectedIndex by rememberUpdatedState(onSelectedIndex)
 
     LaunchedEffect(selectedIndex, items.size) {
         val target = selectedIndex.coerceIn(items.indices)
-        if (!listState.isScrollInProgress && centeredWheelIndex(listState) != target) {
-            listState.animateScrollToItem(target)
-        }
+        isPositioned = false
+        listState.scrollToItem(target)
+        isPositioned = true
     }
 
     LaunchedEffect(listState, items.size) {
         snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
-            if (!scrolling) {
+            if (!scrolling && isPositioned) {
                 val centeredIndex = centeredWheelIndex(listState).coerceIn(items.indices)
                 if (centeredIndex != latestSelectedIndex) {
                     latestOnSelectedIndex(centeredIndex)

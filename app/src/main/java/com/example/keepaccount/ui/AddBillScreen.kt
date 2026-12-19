@@ -13,12 +13,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.CheckCircle
@@ -61,6 +64,7 @@ internal fun AddBillPage(
     onTemplateSelected: (BillDraftInput) -> Unit,
     onShowDatePicker: () -> Unit,
     onShowNoteEditor: () -> Unit,
+    onUpdateNote: (String) -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -82,6 +86,7 @@ internal fun AddBillPage(
             onTemplateSelected = onTemplateSelected,
             onShowDatePicker = onShowDatePicker,
             onShowNoteEditor = onShowNoteEditor,
+            onUpdateNote = onUpdateNote,
         )
     }
 }
@@ -99,6 +104,7 @@ internal fun AddBillSheet(
     onTemplateSelected: (BillDraftInput) -> Unit,
     onShowDatePicker: () -> Unit,
     onShowNoteEditor: () -> Unit,
+    onUpdateNote: (String) -> Unit,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -121,6 +127,7 @@ internal fun AddBillSheet(
                 onTemplateSelected = onTemplateSelected,
                 onShowDatePicker = onShowDatePicker,
                 onShowNoteEditor = onShowNoteEditor,
+                onUpdateNote = onUpdateNote,
             )
         }
     }
@@ -138,6 +145,7 @@ internal fun AddBillFormContent(
     onTemplateSelected: (BillDraftInput) -> Unit,
     onShowDatePicker: () -> Unit,
     onShowNoteEditor: () -> Unit,
+    onUpdateNote: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val templatePicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -199,13 +207,42 @@ internal fun AddBillFormContent(
         selected = state.category,
         onSelected = onCategorySelected,
     )
-    Text(
-        text = if (state.note.isBlank()) stringResource(R.string.note_label) else stringResource(R.string.format_note_with_value, state.note),
-        color = BrandGreen,
+    Row(
         modifier = Modifier
-            .padding(horizontal = 18.dp, vertical = 8.dp)
-            .clickable(onClick = onShowNoteEditor),
-    )
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Text(
+            text = stringResource(R.string.note_label),
+            color = BrandGreen,
+            modifier = Modifier.padding(top = 16.dp, end = 10.dp),
+        )
+        TextField(
+            value = state.note,
+            onValueChange = onUpdateNote,
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = 48.dp),
+            placeholder = { Text(stringResource(R.string.note_placeholder)) },
+            singleLine = false,
+            maxLines = 3,
+            shape = RoundedCornerShape(8.dp),
+            textStyle = MaterialTheme.typography.bodyMedium.copy(color = Color(0xFF303530)),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = Color(0xFFF6F8F6),
+                unfocusedContainerColor = Color(0xFFF6F8F6),
+                disabledContainerColor = Color(0xFFF6F8F6),
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                disabledIndicatorColor = Color.Transparent,
+                focusedTextColor = Color(0xFF303530),
+                unfocusedTextColor = Color(0xFF303530),
+                focusedPlaceholderColor = Color(0xFF9AA19C),
+                unfocusedPlaceholderColor = Color(0xFF9AA19C),
+            ),
+        )
+    }
     state.errorMessage?.let {
         Text(
             text = it,

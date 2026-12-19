@@ -47,6 +47,7 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
     private var observeLedgerAllJob: Job? = null
     private var observeStatisticsJob: Job? = null
     private var observeStatisticsRangeJob: Job? = null
+    private var observeStatisticsYearJob: Job? = null
     private var isSavingBill = false
     private val preferenceChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == KEY_CATEGORY_ICON_THEME) {
@@ -345,7 +346,7 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
     fun updateNoteDraft(value: String) {
         _uiState.update { state ->
             val current = state.addBillState ?: return@update state
-            state.copy(addBillState = current.copy(noteDraft = value.take(30)))
+            state.copy(addBillState = current.copy(note = value.take(30), noteDraft = value.take(30)))
         }
     }
 
@@ -429,6 +430,19 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun openStatisticsMonth(type: BillType, month: YearMonth) {
+        _uiState.update {
+            it.copy(
+                selectedTab = AppTab.STATISTICS,
+                statisticsMode = type,
+                statisticsMonth = month,
+                categoryDetail = null,
+            )
+        }
+        observeStatisticsMonth()
+    }
+
+    fun openStatisticsYear(type: BillType, year: Int) {
+        val month = YearMonth.of(year, 1)
         _uiState.update {
             it.copy(
                 selectedTab = AppTab.STATISTICS,
@@ -609,6 +623,7 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
     private fun observeStatisticsMonth() {
         observeStatisticsJob?.cancel()
         observeStatisticsRangeJob?.cancel()
+        observeStatisticsYearJob?.cancel()
         val state = _uiState.value
         val start = state.statisticsMonth.atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
         val end = state.statisticsMonth.plusMonths(1).atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
@@ -621,6 +636,15 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         observeStatisticsRangeJob = viewModelScope.launch {
             repository.observeRecordsBetween(rangeStart, end).collectLatest { records ->
                 _uiState.update { it.copy(statisticsRangeRecords = records) }
+            }
+        }
+        val yearStart = YearMonth.of(state.statisticsMonth.year, 1).atDay(1)
+            .atStartOfDay(zoneId).toInstant().toEpochMilli()
+        val yearEnd = YearMonth.of(state.statisticsMonth.year, 1).atDay(1)
+            .plusYears(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
+        observeStatisticsYearJob = viewModelScope.launch {
+            repository.observeRecordsBetween(yearStart, yearEnd).collectLatest { records ->
+                _uiState.update { it.copy(statisticsYearRecords = records) }
             }
         }
     }
@@ -656,6 +680,7 @@ data class LedgerUiState(
     val activeCategories: List<BillCategory> = DefaultCategories.all,
     val statisticsRecords: List<BillRecordEntity> = emptyList(),
     val statisticsRangeRecords: List<BillRecordEntity> = emptyList(),
+    val statisticsYearRecords: List<BillRecordEntity> = emptyList(),
     val addBillState: AddBillState? = null,
     val statisticsMode: BillType = BillType.EXPENSE,
     val categoryDetail: CategoryDetailState? = null,

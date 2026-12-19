@@ -149,6 +149,11 @@
     <string name="statistics_income_composition">入帳構成</string>
     <string name="statistics_daily_comparison">每日對比</string>
     <string name="statistics_monthly_comparison">月度對比</string>
+    <string name="statistics_yearly_comparison">年度對比</string>
+    <string name="select_year">選擇年份</string>
+    <string name="yearly_comparison_title">%1$d 年度對比</string>
+    <string name="yearly_month_total_type">%1$d 月%2$s</string>
+    <string name="yearly_ranking_title">%1$d 月消費排行</string>
     <string name="statistics_all_ranking">全部排行 〉</string>
     <string name="statistics_no_data">暫無資料</string>
     <string name="statistics_daily_empty_title">暫無記錄</string>

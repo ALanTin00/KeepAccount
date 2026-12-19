@@ -67,6 +67,8 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
+import kotlin.math.sqrt
 import kotlin.math.sin
 
 @Composable
@@ -76,6 +78,7 @@ internal fun StatisticsPage(
     onSwitchMode: (BillType) -> Unit,
     onOpenCategoryDetail: (Int) -> Unit,
     onOpenMonthlyRanking: (YearMonth) -> Unit,
+    onOpenAnnualComparison: (Int) -> Unit,
 ) {
     val context = LocalContext.current
     val records = state.statisticsRecords.filter { it.type == state.statisticsMode }
@@ -177,7 +180,30 @@ internal fun StatisticsPage(
                         .height(230.dp)
                         .padding(horizontal = 14.dp),
                 )
-                StatisticsSectionTitle(stringResource(R.string.statistics_monthly_comparison))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, top = 28.dp, end = 14.dp, bottom = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.statistics_monthly_comparison),
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = stringResource(R.string.statistics_yearly_comparison) + " 〉",
+                        color = BrandGreen,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(BrandGreen.copy(alpha = 0.10f))
+                            .clickable { onOpenAnnualComparison(state.statisticsMonth.year) }
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                    )
+                }
                 MonthlyComparisonChart(
                     points = monthlyItems,
                     selectedMonth = rankingMonth,
@@ -542,6 +568,7 @@ private fun DailyComparisonChart(
         horizontalHitScale = DAILY_BAR_HORIZONTAL_HIT_SCALE,
         barMaxHeightRatio = DAILY_BAR_MAX_HEIGHT_RATIO,
         verticalHitMode = BarVerticalHitMode.MaxBarHeight,
+        valueScale = BarValueScale.SquareRoot,
     )
 }
 
@@ -577,6 +604,27 @@ private fun MonthlyComparisonChart(
 }
 
 @Composable
+internal fun AnnualComparisonBarChart(
+    points: List<AnnualChartPoint>,
+    selectedMonth: Int,
+    onMonthSelected: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    InteractiveBarChart(
+        points = points,
+        selectedIndex = (selectedMonth - 1).takeIf { it in points.indices },
+        onSelected = { index -> onMonthSelected(index + 1) },
+        mode = BillType.EXPENSE,
+        modifier = modifier,
+        tooltipTitle = { it.label },
+        showTooltip = false,
+        showValueLabels = true,
+        xLabelStep = 1,
+        showYAxisLabels = false,
+    )
+}
+
+@Composable
 private fun <T : ChartPoint> InteractiveBarChart(
     points: List<T>,
     selectedIndex: Int?,
@@ -593,6 +641,7 @@ private fun <T : ChartPoint> InteractiveBarChart(
     minVerticalHitRatio: Float = MIN_BAR_VERTICAL_HIT_RATIO,
     verticalHitMode: BarVerticalHitMode = BarVerticalHitMode.MinimumRatio,
     showYAxisLabels: Boolean = true,
+    valueScale: BarValueScale = BarValueScale.Linear,
 ) {
     val maxValue = points.maxOfOrNull { it.value }?.takeIf { it > 0 } ?: 1L
     val selectedPoint = selectedIndex?.let { points.getOrNull(it) }
@@ -610,7 +659,7 @@ private fun <T : ChartPoint> InteractiveBarChart(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .pointerInput(points, selectedIndex, maxValue, showTooltip, horizontalHitScale, barMaxHeightRatio, minVerticalHitRatio, verticalHitMode, showYAxisLabels, onTooltipSelected) {
+                .pointerInput(points, selectedIndex, maxValue, showTooltip, horizontalHitScale, barMaxHeightRatio, minVerticalHitRatio, verticalHitMode, showYAxisLabels, valueScale, onTooltipSelected) {
                     detectTapGestures { offset ->
                         val tooltipHitBox = buildChartTooltipHitBox(
                             points = points,
@@ -622,6 +671,7 @@ private fun <T : ChartPoint> InteractiveBarChart(
                             showTooltip = showTooltip,
                             barMaxHeightRatio = barMaxHeightRatio,
                             showYAxisLabels = showYAxisLabels,
+                            valueScale = valueScale,
                         )
                         if (tooltipHitBox != null && tooltipHitBox.contains(offset)) {
                             onTooltipSelected?.invoke(tooltipHitBox.index)
@@ -639,6 +689,7 @@ private fun <T : ChartPoint> InteractiveBarChart(
                             minVerticalHitRatio = minVerticalHitRatio,
                             verticalHitMode = verticalHitMode,
                             showYAxisLabels = showYAxisLabels,
+                            valueScale = valueScale,
                         )
                         hitBoxes.firstOrNull { it.contains(offset) }?.let { onSelected(it.index) }
                     }
@@ -676,7 +727,11 @@ private fun <T : ChartPoint> InteractiveBarChart(
                     strokeWidth = 1.dp.toPx(),
                 )
                 if (showYAxisLabels) {
-                    val tick = (maxValue * (4 - line) / 4f).roundToLong()
+                    val tick = chartAxisValue(
+                        maxValue = maxValue,
+                        fraction = (4 - line) / 4f,
+                        valueScale = valueScale,
+                    )
                     axisPaint.textAlign = Paint.Align.RIGHT
                     drawContext.canvas.nativeCanvas.drawText(
                         axisCentsText(tick),
@@ -688,7 +743,7 @@ private fun <T : ChartPoint> InteractiveBarChart(
             }
 
             points.forEachIndexed { index, point ->
-                val ratio = point.value.toFloat() / maxValue.toFloat()
+                val ratio = chartValueRatio(point.value, maxValue, valueScale)
                 val height = (chartHeight * clampedBarMaxHeightRatio * ratio)
                     .coerceAtLeast(if (point.value > 0) 3.dp.toPx() else 0f)
                 val centerX = leftAxis + slotWidth * index + slotWidth / 2f
@@ -735,7 +790,7 @@ private fun <T : ChartPoint> InteractiveBarChart(
                 val tooltipPoint = tooltipIndex?.let { points.getOrNull(it) }
                 if (tooltipIndex != null && tooltipPoint != null) {
                     val selectedCenterX = leftAxis + slotWidth * tooltipIndex + slotWidth / 2f
-                    val selectedHeight = (chartHeight * clampedBarMaxHeightRatio * (tooltipPoint.value.toFloat() / maxValue.toFloat()))
+                    val selectedHeight = (chartHeight * clampedBarMaxHeightRatio * chartValueRatio(tooltipPoint.value, maxValue, valueScale))
                         .coerceAtLeast(if (tooltipPoint.value > 0) 3.dp.toPx() else 0f)
                     val selectedTop = chartBottom - selectedHeight
                     drawChartTooltip(
@@ -1001,6 +1056,11 @@ internal data class MonthlyChartPoint(
     override val value: Long,
 ) : ChartPoint
 
+internal data class AnnualChartPoint(
+    override val label: String,
+    override val value: Long,
+) : ChartPoint
+
 private fun <T : ChartPoint> buildBarHitBoxes(
     points: List<T>,
     maxValue: Long,
@@ -1013,6 +1073,7 @@ private fun <T : ChartPoint> buildBarHitBoxes(
     minVerticalHitRatio: Float,
     verticalHitMode: BarVerticalHitMode,
     showYAxisLabels: Boolean,
+    valueScale: BarValueScale,
 ): List<BarHitBox> = with(density) {
     if (points.isEmpty()) return@with emptyList()
     val leftAxis = if (showYAxisLabels) 42.dp.toPx() else 0f
@@ -1028,7 +1089,7 @@ private fun <T : ChartPoint> buildBarHitBoxes(
     val clampedBarMaxHeightRatio = barMaxHeightRatio.coerceIn(0f, 1f)
     val maxBarHeight = chartHeight * clampedBarMaxHeightRatio
     points.mapIndexed { index, point ->
-        val ratio = point.value.toFloat() / maxValue.toFloat()
+        val ratio = chartValueRatio(point.value, maxValue, valueScale)
         val barHeight = (chartHeight * clampedBarMaxHeightRatio * ratio)
             .coerceAtLeast(if (point.value > 0) 3.dp.toPx() else 0f)
         val hitHeight = if (point.value > 0) {
@@ -1058,6 +1119,29 @@ private enum class BarVerticalHitMode {
     MaxBarHeight,
 }
 
+private enum class BarValueScale {
+    Linear,
+    SquareRoot,
+}
+
+/** Compresses long-tail daily totals while keeping labels and tooltips in real currency. */
+private fun chartValueRatio(value: Long, maxValue: Long, valueScale: BarValueScale): Float {
+    if (value <= 0L || maxValue <= 0L) return 0f
+    return when (valueScale) {
+        BarValueScale.Linear -> value.toDouble() / maxValue.toDouble()
+        BarValueScale.SquareRoot -> sqrt(value.toDouble() / maxValue.toDouble())
+    }.toFloat().coerceIn(0f, 1f)
+}
+
+private fun chartAxisValue(maxValue: Long, fraction: Float, valueScale: BarValueScale): Long {
+    if (maxValue <= 0L) return 0L
+    val clampedFraction = fraction.coerceIn(0f, 1f)
+    return when (valueScale) {
+        BarValueScale.Linear -> maxValue.toDouble() * clampedFraction
+        BarValueScale.SquareRoot -> maxValue.toDouble() * clampedFraction * clampedFraction
+    }.roundToLong().coerceIn(0L, maxValue)
+}
+
 
 private fun <T : ChartPoint> buildChartTooltipHitBox(
     points: List<T>,
@@ -1069,6 +1153,7 @@ private fun <T : ChartPoint> buildChartTooltipHitBox(
     showTooltip: Boolean,
     barMaxHeightRatio: Float,
     showYAxisLabels: Boolean,
+    valueScale: BarValueScale,
 ): ChartTooltipHitBox? = with(density) {
     if (!showTooltip || selectedIndex == null || points.isEmpty()) return@with null
     val point = points.getOrNull(selectedIndex) ?: return@with null
@@ -1082,7 +1167,7 @@ private fun <T : ChartPoint> buildChartTooltipHitBox(
     val slotWidth = chartWidth / points.size
     val chartBottom = topPadding + chartHeight
     val selectedCenterX = leftAxis + slotWidth * selectedIndex + slotWidth / 2f
-    val selectedHeight = (chartHeight * barMaxHeightRatio.coerceIn(0f, 1f) * (point.value.toFloat() / maxValue.toFloat()))
+    val selectedHeight = (chartHeight * barMaxHeightRatio.coerceIn(0f, 1f) * chartValueRatio(point.value, maxValue, valueScale))
         .coerceAtLeast(3.dp.toPx())
     val selectedTop = chartBottom - selectedHeight
     val tooltipWidth = 112.dp.toPx()

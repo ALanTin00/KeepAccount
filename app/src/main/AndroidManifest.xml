@@ -95,6 +95,13 @@
             android:screenOrientation="portrait"
             android:theme="@style/Theme.KeepAccount" />
         <activity
+            android:name=".AnnualComparisonActivity"
+            android:exported="false"
+            android:label="@string/statistics_yearly_comparison"
+            android:screenOrientation="landscape"
+            android:configChanges="orientation|screenSize"
+            android:theme="@style/Theme.KeepAccount" />
+        <activity
             android:name=".AddBillActivity"
             android:exported="false"
             android:label="@string/app_name"

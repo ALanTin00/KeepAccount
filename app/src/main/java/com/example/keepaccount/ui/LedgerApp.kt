@@ -34,6 +34,7 @@ import com.example.keepaccount.CategoryDetailActivity
 import com.example.keepaccount.ChangePhoneActivity
 import com.example.keepaccount.LanguageActivity
 import com.example.keepaccount.MonthlyRankingActivity
+import com.example.keepaccount.AnnualComparisonActivity
 import com.example.keepaccount.SearchActivity
 import com.example.keepaccount.CategoryManagementActivity
 import com.example.keepaccount.TemplateActivity
@@ -102,6 +103,15 @@ fun LedgerApp(
                     MonthlyRankingActivity.createIntent(
                         context = context,
                         month = month,
+                        type = state.statisticsMode,
+                    ),
+                )
+            },
+            onOpenAnnualComparison = { year ->
+                context.startActivity(
+                    AnnualComparisonActivity.createIntent(
+                        context = context,
+                        year = year,
                         type = state.statisticsMode,
                     ),
                 )
@@ -181,6 +191,7 @@ fun AddBillActivityContent(
                     onTemplateSelected = viewModel::applyTemplateToAddBill,
                     onShowDatePicker = viewModel::showDatePicker,
                     onShowNoteEditor = viewModel::showNoteEditor,
+                    onUpdateNote = viewModel::updateNoteDraft,
                 )
                 if (addState.isDatePickerVisible) {
                     DatePickerSheet(
@@ -188,14 +199,6 @@ fun AddBillActivityContent(
                         onDismiss = viewModel::dismissDatePicker,
                         onChangeMonth = viewModel::changeAddBillMonth,
                         onDateSelected = viewModel::selectAddBillDate,
-                    )
-                }
-                if (addState.isNoteEditorVisible) {
-                    NoteEditorSheet(
-                        note = addState.noteDraft,
-                        onValueChange = viewModel::updateNoteDraft,
-                        onDismiss = viewModel::dismissNoteEditor,
-                        onConfirm = viewModel::confirmNote,
                     )
                 }
             }
@@ -335,6 +338,7 @@ private fun KeepAccountScreen(
     onSwitchStatisticsMode: (BillType) -> Unit,
     onOpenCategoryDetail: (Int) -> Unit,
     onOpenMonthlyRanking: (YearMonth) -> Unit,
+    onOpenAnnualComparison: (Int) -> Unit,
     onCloseCategoryDetail: () -> Unit,
     onSetCategoryDetailSort: (DetailSort) -> Unit,
     onOpenRecordDetail: (BillRecordEntity) -> Unit,
@@ -436,6 +440,7 @@ private fun KeepAccountScreen(
                         onSwitchMode = onSwitchStatisticsMode,
                         onOpenCategoryDetail = onOpenCategoryDetail,
                         onOpenMonthlyRanking = onOpenMonthlyRanking,
+                        onOpenAnnualComparison = onOpenAnnualComparison,
                     )
 
                     AppTab.SETTINGS -> SettingsPage(
@@ -491,6 +496,7 @@ private fun KeepAccountScreen(
             onTemplateSelected = onTemplateSelected,
             onShowDatePicker = onShowDatePicker,
             onShowNoteEditor = onShowNoteEditor,
+            onUpdateNote = onUpdateNoteDraft,
         )
         if (addState.isDatePickerVisible) {
             DatePickerSheet(
@@ -498,14 +504,6 @@ private fun KeepAccountScreen(
                 onDismiss = onDismissDatePicker,
                 onChangeMonth = onChangeAddBillMonth,
                 onDateSelected = onSelectAddBillDate,
-            )
-        }
-        if (addState.isNoteEditorVisible) {
-            NoteEditorSheet(
-                note = addState.noteDraft,
-                onValueChange = onUpdateNoteDraft,
-                onDismiss = onDismissNoteEditor,
-                onConfirm = onConfirmNote,
             )
         }
     }

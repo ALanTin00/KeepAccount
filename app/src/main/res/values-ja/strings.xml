@@ -140,6 +140,11 @@
     <string name="statistics_income_composition">収入内訳</string>
     <string name="statistics_daily_comparison">日別比較</string>
     <string name="statistics_monthly_comparison">月別比較</string>
+    <string name="statistics_yearly_comparison">年間比較</string>
+    <string name="select_year">年を選択</string>
+    <string name="yearly_comparison_title">%1$d年比較</string>
+    <string name="yearly_month_total_type">%1$d月%2$s</string>
+    <string name="yearly_ranking_title">%1$d月ランキング</string>
     <string name="statistics_all_ranking">全ランキング 〉</string>
     <string name="statistics_no_data">データなし</string>
     <string name="statistics_daily_empty_title">記録がありません</string>
